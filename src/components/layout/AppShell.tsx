@@ -2,6 +2,7 @@ import { type ReactNode } from "react";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Toaster } from "@/components/ui/sonner";
+import { SceneBackground } from "@/components/three/SceneBackground";
 
 export function AppShell({
   children,
@@ -14,10 +15,11 @@ export function AppShell({
 }) {
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full bg-background">
+      <SceneBackground />
+      <div className="relative flex min-h-screen w-full bg-transparent">
         <AppSidebar />
         <div className="flex flex-1 flex-col">
-          <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur md:px-6">
+          <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border/60 bg-background/60 px-4 backdrop-blur-xl md:px-6">
             <SidebarTrigger />
             <h1 className="font-serif text-xl">{title}</h1>
             <div className="ml-auto flex items-center gap-2">{actions}</div>
