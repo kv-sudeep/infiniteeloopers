@@ -3,6 +3,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
 import { Toaster } from "@/components/ui/sonner";
 import { SceneBackground } from "@/components/three/SceneBackground";
+import { SceneSettingsPanel } from "@/components/three/SceneSettingsPanel";
 
 export function AppShell({
   children,
@@ -22,7 +23,10 @@ export function AppShell({
           <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border/60 bg-background/60 px-4 backdrop-blur-xl md:px-6">
             <SidebarTrigger />
             <h1 className="font-serif text-xl">{title}</h1>
-            <div className="ml-auto flex items-center gap-2">{actions}</div>
+          <div className="ml-auto flex items-center gap-2">
+            {actions}
+            <SceneSettingsPanel />
+          </div>
           </header>
           <main className="flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
         </div>
