@@ -36,6 +36,10 @@ export const Route = createRootRoute({
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "twitter:site", content: "@Lovable" },
+      { name: "twitter:title", content: "Attend — Student Attendance Manager" },
+      { name: "twitter:description", content: "Manage students, mark daily attendance, and export reports." },
+      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/134b5028-8ea6-4cba-b32b-bffdce00a5f7" },
+      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/134b5028-8ea6-4cba-b32b-bffdce00a5f7" },
     ],
     links: [
       {
