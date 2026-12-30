@@ -10,15 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as UsersRouteImport } from './routes/users'
+import { Route as TodayRouteImport } from './routes/today'
 import { Route as StudentsRouteImport } from './routes/students'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as ClassesRouteImport } from './routes/classes'
 import { Route as AttendanceRouteImport } from './routes/attendance'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ClassIdRouteImport } from './routes/class.$id'
 
 const UsersRoute = UsersRouteImport.update({
   id: '/users',
   path: '/users',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TodayRoute = TodayRouteImport.update({
+  id: '/today',
+  path: '/today',
   getParentRoute: () => rootRouteImport,
 } as any)
 const StudentsRoute = StudentsRouteImport.update({
@@ -29,6 +37,11 @@ const StudentsRoute = StudentsRouteImport.update({
 const ReportsRoute = ReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ClassesRoute = ClassesRouteImport.update({
@@ -46,31 +59,45 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ClassIdRoute = ClassIdRouteImport.update({
+  id: '/class/$id',
+  path: '/class/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/attendance': typeof AttendanceRoute
   '/classes': typeof ClassesRoute
+  '/dashboard': typeof DashboardRoute
   '/reports': typeof ReportsRoute
   '/students': typeof StudentsRoute
+  '/today': typeof TodayRoute
   '/users': typeof UsersRoute
+  '/class/$id': typeof ClassIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/attendance': typeof AttendanceRoute
   '/classes': typeof ClassesRoute
+  '/dashboard': typeof DashboardRoute
   '/reports': typeof ReportsRoute
   '/students': typeof StudentsRoute
+  '/today': typeof TodayRoute
   '/users': typeof UsersRoute
+  '/class/$id': typeof ClassIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/attendance': typeof AttendanceRoute
   '/classes': typeof ClassesRoute
+  '/dashboard': typeof DashboardRoute
   '/reports': typeof ReportsRoute
   '/students': typeof StudentsRoute
+  '/today': typeof TodayRoute
   '/users': typeof UsersRoute
+  '/class/$id': typeof ClassIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -78,28 +105,46 @@ export interface FileRouteTypes {
     | '/'
     | '/attendance'
     | '/classes'
+    | '/dashboard'
     | '/reports'
     | '/students'
+    | '/today'
     | '/users'
+    | '/class/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/attendance' | '/classes' | '/reports' | '/students' | '/users'
+  to:
+    | '/'
+    | '/attendance'
+    | '/classes'
+    | '/dashboard'
+    | '/reports'
+    | '/students'
+    | '/today'
+    | '/users'
+    | '/class/$id'
   id:
     | '__root__'
     | '/'
     | '/attendance'
     | '/classes'
+    | '/dashboard'
     | '/reports'
     | '/students'
+    | '/today'
     | '/users'
+    | '/class/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AttendanceRoute: typeof AttendanceRoute
   ClassesRoute: typeof ClassesRoute
+  DashboardRoute: typeof DashboardRoute
   ReportsRoute: typeof ReportsRoute
   StudentsRoute: typeof StudentsRoute
+  TodayRoute: typeof TodayRoute
   UsersRoute: typeof UsersRoute
+  ClassIdRoute: typeof ClassIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -109,6 +154,13 @@ declare module '@tanstack/react-router' {
       path: '/users'
       fullPath: '/users'
       preLoaderRoute: typeof UsersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/today': {
+      id: '/today'
+      path: '/today'
+      fullPath: '/today'
+      preLoaderRoute: typeof TodayRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/students': {
@@ -123,6 +175,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof ReportsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/classes': {
@@ -146,6 +205,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/class/$id': {
+      id: '/class/$id'
+      path: '/class/$id'
+      fullPath: '/class/$id'
+      preLoaderRoute: typeof ClassIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -153,9 +219,12 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AttendanceRoute: AttendanceRoute,
   ClassesRoute: ClassesRoute,
+  DashboardRoute: DashboardRoute,
   ReportsRoute: ReportsRoute,
   StudentsRoute: StudentsRoute,
+  TodayRoute: TodayRoute,
   UsersRoute: UsersRoute,
+  ClassIdRoute: ClassIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

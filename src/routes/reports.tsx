@@ -214,7 +214,7 @@ function ReportsPage() {
                     }}
                     formatter={(v: number) => [`${v}%`, "Attendance"]}
                   />
-                  <Bar dataKey="pct" fill="var(--primary)" radius={[4, 4, 0, 0]} />
+                  <Bar isAnimationActive={false} dataKey="pct" fill="var(--primary)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

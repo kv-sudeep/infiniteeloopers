@@ -7,11 +7,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Toaster } from "@/components/ui/sonner";
 import { clearCache, pendingMarks, syncMarks } from "@/lib/offline";
-import { SceneBackground } from "@/components/three/SceneBackground";
 import { ParentView } from "./ParentView";
 
 export type Role = "pending" | "admin" | "teacher" | "parent";
-type Auth = { userId: string; role: Role; signOut: () => Promise<void> };
+type Auth = { userId: string; name: string; role: Role; signOut: () => Promise<void> };
 
 const Ctx = createContext<Auth | null>(null);
 export function useAuth() {
@@ -25,6 +24,7 @@ const ROLE_KEY = "slr-role:";
 export function AuthGate({ children }: { children: ReactNode }) {
   const [userId, setUserId] = useState<string | null | undefined>(undefined);
   const [role, setRole] = useState<Role | null>(null);
+  const [name, setName] = useState("");
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => setUserId(data.session?.user.id ?? null));
@@ -35,10 +35,11 @@ export function AuthGate({ children }: { children: ReactNode }) {
   }, []);
 
   async function loadRole(id: string) {
-    const { data, error } = await supabase.from("profiles").select("role").eq("id", id).single();
+    const { data, error } = await supabase.from("profiles").select("role, full_name, email").eq("id", id).single();
     if (data) {
       localStorage.setItem(ROLE_KEY + id, data.role);
       setRole(data.role as Role);
+      setName(data.full_name || data.email || "");
     } else {
       // offline: use the last known role (the database still checks every request)
       const saved = localStorage.getItem(ROLE_KEY + id) as Role | null;
@@ -78,7 +79,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (!userId) return <Login />;
 
   return (
-    <Ctx.Provider value={{ userId, role: role!, signOut }}>
+    <Ctx.Provider value={{ userId, name, role: role!, signOut }}>
       {role === "pending" ? (
         <Center>
           <p className="font-serif text-xl">Waiting for approval</p>
@@ -106,8 +107,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
 function Center({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
-      <SceneBackground />
-      <Card className="glass w-full max-w-sm space-y-3 p-6 text-center">{children}</Card>
+      <Card className="w-full max-w-sm space-y-3 p-6 text-center">{children}</Card>
       <Toaster richColors position="top-center" />
     </div>
   );

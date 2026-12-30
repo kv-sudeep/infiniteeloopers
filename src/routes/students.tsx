@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import Papa from "papaparse";
-import { Plus, Pencil, Trash2, Upload, Download, Search } from "lucide-react";
+import { Plus, Pencil, Trash2, Upload, Download, Search, User } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
@@ -14,14 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 import {
   AlertDialog,
@@ -41,6 +33,8 @@ import { exportToExcel, buildStudentsExport } from "@/lib/export";
 
 export const Route = createFileRoute("/students")({
   head: () => ({ meta: [{ title: "Students — SLR Tuition" }] }),
+  validateSearch: (s: Record<string, unknown>): { class?: string } =>
+    typeof s.class === "string" ? { class: s.class } : {},
   component: StudentsPage,
 });
 
@@ -74,6 +68,9 @@ function StudentsPage() {
   const [confirmDelete, setConfirmDelete] = useState<Student | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const isAdmin = useAuth().role === "admin";
+  const onlyClass = Route.useSearch().class;
+  const [manage, setManage] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   const [classes, setClasses] = useState<string[]>([]);
 
   async function load() {
@@ -191,6 +188,7 @@ function StudentsPage() {
   }
 
   const filtered = students.filter((s) => {
+    if (onlyClass && s.class_section !== onlyClass) return false;
     const q = search.toLowerCase();
     return (
       !q ||
@@ -203,9 +201,19 @@ function StudentsPage() {
 
   return (
     <AppShell
-      title="Students"
+      title={onlyClass ?? "Students"}
+      back={!!onlyClass}
       actions={
-        <>
+        isAdmin && (
+          <button className="font-semibold uppercase text-primary-foreground" onClick={() => setManage(!manage)}>
+            {manage ? "Done" : "Manage"}
+          </button>
+        )
+      }
+    >
+      <div className="space-y-2">
+        {manage && (
+          <div className="flex flex-wrap gap-2">
           {isAdmin && (
             <>
           <input
@@ -243,11 +251,9 @@ function StudentsPage() {
               <Plus className="mr-2 h-4 w-4" /> Add Student
             </Button>
           )}
-        </>
-      }
-    >
-      <div className="space-y-4">
-        <div className="relative max-w-md">
+          </div>
+        )}
+        <div className="relative">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search by name, roll number, or class…"
@@ -257,66 +263,48 @@ function StudentsPage() {
           />
         </div>
 
-        <Card className="overflow-hidden border-border/60 shadow-sm">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Roll No.</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Class</TableHead>
-                <TableHead>Parent</TableHead>
-                <TableHead>Phone</TableHead>
-                <TableHead>Place</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                    Loading…
-                  </TableCell>
-                </TableRow>
-              ) : filtered.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                    {students.length === 0
-                      ? "No students yet. Add one or import a CSV."
-                      : "No matches."}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                filtered.map((s) => (
-                  <TableRow key={s.id}>
-                    <TableCell className="font-mono text-sm">{s.roll_number}</TableCell>
-                    <TableCell className="font-medium">{s.name}</TableCell>
-                    <TableCell>{s.class_section}</TableCell>
-                    <TableCell className="text-muted-foreground">{s.parent_name ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{s.phone ?? "—"}</TableCell>
-                    <TableCell className="text-muted-foreground">{s.place ?? "—"}</TableCell>
-                    <TableCell className="text-right">
-                      {isAdmin && (
-                        <>
-                          <Button variant="ghost" size="icon" aria-label="Edit" onClick={() => openEdit(s)}>
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            aria-label="Delete"
-                            onClick={() => setConfirmDelete(s)}
-                          >
-                            <Trash2 className="h-4 w-4 text-destructive" />
-                          </Button>
-                        </>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                ))
+        {loading ? (
+          <p className="p-4 text-muted-foreground">Loading…</p>
+        ) : filtered.length === 0 ? (
+          <p className="p-4 text-center text-muted-foreground">
+            {students.length === 0 ? "No students yet." : "No matches."}
+          </p>
+        ) : (
+          filtered.map((s) => (
+            <Card key={s.id} className="flex items-start gap-4 p-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted">
+                <User className="h-8 w-8 text-muted-foreground" />
+              </div>
+              <button
+                className="min-w-0 flex-1 text-left"
+                aria-expanded={viewing === s.id}
+                onClick={() => setViewing(viewing === s.id ? null : s.id)}
+              >
+                <p className="text-lg font-medium uppercase">{s.name}</p>
+                <p className="text-muted-foreground">{s.roll_number}</p>
+                <p className="text-muted-foreground">Class {s.class_section}</p>
+                {viewing === s.id && (
+                  <dl className="mt-2 border-t pt-2 text-sm">
+                    <div>Parent: {s.parent_name ?? "—"}</div>
+                    <div>Phone: {s.phone ?? "—"}</div>
+                    <div>Place: {s.place ?? "—"}</div>
+                    <div>Email: {s.email ?? "—"}</div>
+                  </dl>
+                )}
+              </button>
+              {isAdmin && manage && (
+                <div className="flex flex-col">
+                  <Button variant="ghost" size="icon" aria-label="Edit" onClick={() => openEdit(s)}>
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => setConfirmDelete(s)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
               )}
-            </TableBody>
-          </Table>
-        </Card>
+            </Card>
+          ))
+        )}
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>

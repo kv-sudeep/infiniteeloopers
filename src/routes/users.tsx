@@ -58,7 +58,7 @@ function UsersPage() {
     <AppShell title="Users">
       <div className="grid max-w-2xl gap-3">
         {users.map((u) => (
-          <Card key={u.id} className="glass space-y-3 p-4">
+          <Card key={u.id} className="space-y-3 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-medium">{u.full_name || u.email}</p>

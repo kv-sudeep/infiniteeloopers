@@ -1,60 +1,62 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/components/auth/AuthGate";
 import { supabase } from "@/integrations/supabase/client";
+import { cached } from "@/lib/offline";
+import { DAYS, timing, type ClassRow } from "@/lib/timetable";
 
 export const Route = createFileRoute("/classes")({
-  head: () => ({ meta: [{ title: "Classes — SLR Tuition" }] }),
+  head: () => ({ meta: [{ title: "Classroom — SLR Tuition" }] }),
   component: ClassesPage,
 });
 
-type Row = { id: string; name: string; students: { count: number }[] };
+type Row = ClassRow & { students: { count: number }[] };
+const blank = { id: "", name: "", days: [] as number[], start_time: "", end_time: "" };
 
 function ClassesPage() {
-  const { role } = useAuth();
-  const isAdmin = role === "admin";
+  const isAdmin = useAuth().role === "admin";
   const [rows, setRows] = useState<Row[]>([]);
-  const [name, setName] = useState("");
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState<typeof blank | null>(null);
 
   async function load() {
-    const { data, error } = await supabase
-      .from("classes")
-      .select("id, name, students(count)")
-      .order("name");
-    if (error) toast.error(error.message);
-    else setRows(data as unknown as Row[]);
+    const { data, error } = await cached<Row>(
+      "classroom",
+      supabase.from("classes").select("id, name, days, start_time, end_time, students(count)").order("name"),
+    );
+    if (error) toast.error(error);
+    setRows(data);
   }
   useEffect(() => {
     void load();
   }, []);
 
-  function done(error: { code?: string; message: string } | null, ok: string) {
-    if (error) toast.error(error.code === "23505" ? "Class already exists" : error.message);
-    else {
-      toast.success(ok);
-      void load();
-    }
-    return !error;
-  }
-
-  async function add(e: React.FormEvent) {
+  async function save(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
-    const { error } = await supabase.from("classes").insert({ name: name.trim() });
-    if (done(error, "Class added")) setName("");
-  }
-
-  async function rename(c: Row) {
-    const next = window.prompt("New class name", c.name)?.trim();
-    if (!next || next === c.name) return;
-    const { error } = await supabase.from("classes").update({ name: next }).eq("id", c.id);
-    done(error, "Class renamed");
+    if (!form || !form.name.trim()) return;
+    const values = {
+      name: form.name.trim(),
+      days: form.days,
+      start_time: form.start_time || null,
+      end_time: form.end_time || null,
+    };
+    const { error } = form.id
+      ? await supabase.from("classes").update(values).eq("id", form.id)
+      : await supabase.from("classes").insert(values);
+    if (error) {
+      toast.error(error.code === "23505" ? "Class already exists" : error.message);
+      return;
+    }
+    setForm(null);
+    void load();
   }
 
   async function remove(c: Row) {
@@ -62,50 +64,89 @@ function ClassesPage() {
       toast.error("Move or delete this class's students first");
       return;
     }
-    if (!window.confirm(`Delete class ${c.name}?`)) return;
+    if (!window.confirm(`Delete class ${c.name} and its posts?`)) return;
     const { error } = await supabase.from("classes").delete().eq("id", c.id);
-    done(error, "Class deleted");
+    if (error) toast.error(error.message);
+    else void load();
   }
 
+  const shown = rows.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
+
   return (
-    <AppShell title="Classes">
-      <div className="space-y-4">
-        {isAdmin && (
-          <form onSubmit={add} className="flex max-w-md gap-2">
-            <Input
-              placeholder="New class, e.g. 8th A"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <Button type="submit">
-              <Plus className="mr-2 h-4 w-4" /> Add class
-            </Button>
-          </form>
-        )}
-        {!rows.length && <p className="text-muted-foreground">No classes yet.</p>}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {rows.map((c) => (
-            <Card key={c.id} className="glass flex items-center justify-between p-4">
-              <Link to="/students" className="min-w-0">
-                <p className="truncate font-serif text-xl">{c.name}</p>
-                <p className="text-sm text-muted-foreground">
-                  {c.students[0]?.count ?? 0} students
-                </p>
-              </Link>
-              {isAdmin && (
-                <div className="flex shrink-0">
-                  <Button variant="ghost" size="icon" aria-label="Rename" onClick={() => rename(c)}>
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => remove(c)}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              )}
-            </Card>
-          ))}
+    <AppShell title="Classroom">
+      <div className="space-y-2">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
+          <Input className="h-12 bg-card pl-11" placeholder="Search by class…" value={search}
+            onChange={(e) => setSearch(e.target.value)} />
         </div>
+        {isAdmin && (
+          <Button onClick={() => setForm(blank)}>
+            <Plus className="mr-2 h-4 w-4" /> Add class
+          </Button>
+        )}
+        {!shown.length && <p className="p-4 text-center text-muted-foreground">No classes.</p>}
+        {shown.map((c) => (
+          <Card key={c.id} className="flex items-center gap-2 p-4">
+            <Link to="/class/$id" params={{ id: c.id }} className="min-w-0 flex-1">
+              <p className="truncate text-lg font-medium">{c.name}</p>
+              <p className="text-sm text-muted-foreground">
+                {c.students[0]?.count ?? 0} students · {timing(c)}
+              </p>
+            </Link>
+            {isAdmin && (
+              <>
+                <Button variant="ghost" size="icon" aria-label="Edit class"
+                  onClick={() => setForm({ id: c.id, name: c.name, days: c.days,
+                    start_time: c.start_time?.slice(0, 5) ?? "", end_time: c.end_time?.slice(0, 5) ?? "" })}>
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button variant="ghost" size="icon" aria-label="Delete class" onClick={() => remove(c)}>
+                  <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+              </>
+            )}
+          </Card>
+        ))}
       </div>
+
+      <Dialog open={!!form} onOpenChange={(v) => !v && setForm(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{form?.id ? "Edit class" : "Add class"}</DialogTitle>
+          </DialogHeader>
+          {form && (
+            <form onSubmit={save} className="space-y-3">
+              <Input required placeholder="Class name, e.g. 8th A" value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              <Label>Class days</Label>
+              <div className="flex flex-wrap gap-2">
+                {DAYS.map((d, i) => (
+                  <Button key={d} type="button" size="sm" aria-pressed={form.days.includes(i)}
+                    variant={form.days.includes(i) ? "default" : "outline"}
+                    onClick={() => setForm({ ...form, days: form.days.includes(i)
+                      ? form.days.filter((x) => x !== i) : [...form.days, i].sort() })}>
+                    {d}
+                  </Button>
+                ))}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="from">Starts</Label>
+                  <Input id="from" type="time" value={form.start_time}
+                    onChange={(e) => setForm({ ...form, start_time: e.target.value })} />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="to">Ends</Label>
+                  <Input id="to" type="time" value={form.end_time}
+                    onChange={(e) => setForm({ ...form, end_time: e.target.value })} />
+                </div>
+              </div>
+              <Button type="submit" className="w-full">Save</Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </AppShell>
   );
 }

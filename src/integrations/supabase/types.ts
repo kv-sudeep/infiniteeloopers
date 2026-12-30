@@ -47,9 +47,15 @@ export type Database = {
         ]
       }
       classes: {
-        Row: { id: string; name: string; created_at: string }
-        Insert: { id?: string; name?: string; created_at?: string }
-        Update: { id?: string; name?: string; created_at?: string }
+        Row: { id: string; name: string; created_at: string; days: number[]; start_time: string | null; end_time: string | null }
+        Insert: { id?: string; name: string; created_at?: string; days?: number[]; start_time?: string | null; end_time?: string | null }
+        Update: { id?: string; name?: string; created_at?: string; days?: number[]; start_time?: string | null; end_time?: string | null }
+        Relationships: []
+      }
+      posts: {
+        Row: { id: string; class_id: string | null; kind: string; title: string; body: string | null; link: string | null; author_id: string; author_name: string | null; created_at: string }
+        Insert: { id?: string; class_id?: string | null; kind?: string; title: string; body?: string | null; link?: string | null; author_id?: string; author_name?: string | null; created_at?: string }
+        Update: { id?: string; class_id?: string | null; kind?: string; title?: string; body?: string | null; link?: string | null; author_id?: string; author_name?: string | null; created_at?: string }
         Relationships: []
       }
       profiles: {

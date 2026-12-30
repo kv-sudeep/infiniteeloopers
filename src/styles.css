@@ -1,6 +1,5 @@
 @import "tailwindcss" source(none);
 @source "../src";
-@import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -47,6 +46,7 @@
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
+  --color-link: var(--link);
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-ring-offset-background: var(--background);
@@ -67,30 +67,31 @@
 
 :root {
   --radius: 1rem;
-  /* Pastel glass palette: blue, pink, lavender */
-  --background: oklch(0.96 0.015 270);
-  --foreground: oklch(0.27 0.07 275);
-  --card: oklch(0.99 0.008 280 / 0.72);
-  --card-foreground: oklch(0.27 0.07 275);
-  --popover: oklch(0.99 0.008 280 / 0.96);
-  --popover-foreground: oklch(0.27 0.07 275);
-  --primary: oklch(0.5 0.17 285);
-  --primary-foreground: oklch(0.99 0.005 285);
-  --secondary: oklch(0.93 0.035 250);
-  --secondary-foreground: oklch(0.32 0.09 275);
-  --muted: oklch(0.94 0.02 275);
-  --muted-foreground: oklch(0.46 0.05 275);
-  --accent: oklch(0.91 0.05 340);
-  --accent-foreground: oklch(0.3 0.09 300);
+  /* Red header, white cards */
+  --link: oklch(0.6 0.17 245);
+  --background: oklch(0.955 0 0);
+  --foreground: oklch(0.24 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.24 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.24 0 0);
+  --primary: oklch(0.63 0.245 28);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.96 0.02 250);
+  --secondary-foreground: oklch(0.3 0 0);
+  --muted: oklch(0.94 0 0);
+  --muted-foreground: oklch(0.48 0 0);
+  --accent: oklch(0.95 0.01 25);
+  --accent-foreground: oklch(0.24 0 0);
   --destructive: oklch(0.55 0.2 15);
   --destructive-foreground: oklch(0.99 0.005 15);
   --success: oklch(0.55 0.12 175);
   --success-foreground: oklch(0.99 0.005 175);
   --warning: oklch(0.76 0.13 65);
   --warning-foreground: oklch(0.27 0.07 275);
-  --border: oklch(0.87 0.03 280);
-  --input: oklch(0.87 0.03 280);
-  --ring: oklch(0.5 0.17 285);
+  --border: oklch(0.9 0 0);
+  --input: oklch(0.85 0 0);
+  --ring: oklch(0.63 0.245 28);
   --chart-1: oklch(0.5 0.17 285);
   --chart-2: oklch(0.55 0.12 175);
   --chart-3: oklch(0.76 0.13 65);
@@ -152,15 +153,10 @@
   }
 }
 
-@layer utilities {
-  .glass {
-    background-color: color-mix(in oklab, var(--card) 70%, transparent);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-  }
-}
-
-[data-slot="card"] {
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+/* No animations anywhere */
+*,
+*::before,
+*::after {
+  animation: none !important;
+  transition: none !important;
 }

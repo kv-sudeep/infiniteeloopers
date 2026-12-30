@@ -5,6 +5,7 @@ The new app does not work until this is done.
 1. Take a backup or export of your students.
 2. Open your database's SQL editor (Lovable Cloud or the Supabase dashboard).
 3. Paste all of `supabase/migrations/20261230100000_slr_tuition.sql` and run it **once**.
+4. Then paste and run `supabase/migrations/20261230160000_timetable_and_posts.sql` **once**.
 
 ## 2. Make yourself admin
 1. Open the app and tap **New here? Create an account**. Confirm the email if asked.
@@ -15,10 +16,11 @@ The new app does not work until this is done.
 3. In the app tap **Check again**.
 
 ## 3. Daily use
-- **Classes**: add your classes first.
-- **Students**: add students, with parent name, place and parent phone.
-- **Users**: teachers and parents create their own accounts. You then choose Teacher or Parent, and link each parent to their child.
-- **Attendance**: mark P, L or A. For an absent student, tap the green message icon to open WhatsApp, then press send.
+- **Home**: notices. Admin and teachers tap **+** to post.
+- **Classroom**: add classes with their days and time. Open a class for Course Work, Resources, Assignments, Attendance and Students.
+- **Attendance**: classes today, tomorrow and others. Tap a class to mark P, L or A.
+- **Students**: tap a student for details. Admin taps **Manage** to add, edit or remove.
+- **Menu > Users**: teachers and parents create accounts; you approve them and link parents to children.
 
 ## Who can do what
 | | Admin | Teacher | Parent |

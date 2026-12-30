@@ -32,6 +32,8 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/attendance")({
   head: () => ({ meta: [{ title: "Attendance — SLR Tuition" }] }),
+  validateSearch: (s: Record<string, unknown>): { class?: string } =>
+    typeof s.class === "string" ? { class: s.class } : {},
   component: AttendancePage,
 });
 
@@ -43,7 +45,7 @@ function AttendancePage() {
   const [records, setRecords] = useState<Record<string, AttendanceStatus>>({});
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState<string>("all");
+  const [classFilter, setClassFilter] = useState<string>(Route.useSearch().class ?? "all");
 
   async function load() {
     setLoading(true);

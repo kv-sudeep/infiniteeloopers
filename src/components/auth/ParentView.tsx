@@ -3,7 +3,7 @@ import { format, parseISO } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
-import { SceneBackground } from "@/components/three/SceneBackground";
+import { Posts } from "@/components/Posts";
 import type { AttendanceRecord, Student } from "@/lib/types";
 import { useAuth } from "./AuthGate";
 
@@ -25,7 +25,6 @@ export function ParentView() {
 
   return (
     <div className="mx-auto min-h-screen max-w-lg space-y-4 p-4">
-      <SceneBackground />
       <div className="flex items-center justify-between">
         <h1 className="font-serif text-2xl">SLR Tuition</h1>
         <Button size="sm" variant="outline" onClick={signOut}>
@@ -35,13 +34,13 @@ export function ParentView() {
       {students === null ? (
         <p>Loading…</p>
       ) : !students.length ? (
-        <Card className="glass p-4">Your child is not linked yet. Please ask the admin.</Card>
+        <Card className="p-4">Your child is not linked yet. Please ask the admin.</Card>
       ) : (
         students.map((s) => {
           const mine = records.filter((r) => r.student_id === s.id);
           const came = mine.filter((r) => r.status !== "absent").length;
           return (
-            <Card key={s.id} className="glass space-y-2 p-4">
+            <Card key={s.id} className="space-y-2 p-4">
               <p className="font-serif text-xl">{s.name}</p>
               <p className="text-sm text-muted-foreground">
                 Class {s.class_section} · Roll {s.roll_number}
@@ -68,6 +67,8 @@ export function ParentView() {
           );
         })
       )}
+      <h2 className="pt-2 text-lg font-semibold">Notices</h2>
+      <Posts />
     </div>
   );
 }
