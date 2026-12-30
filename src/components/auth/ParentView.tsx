@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { Posts } from "@/components/Posts";
 import type { AttendanceRecord, Student } from "@/lib/types";
+import { ChangePassword } from "./ChangePassword";
 import { useAuth } from "./AuthGate";
 
 export function ParentView() {
@@ -34,7 +35,7 @@ export function ParentView() {
       {students === null ? (
         <p>Loading…</p>
       ) : !students.length ? (
-        <Card className="p-4">Your child is not linked yet. Please ask the admin.</Card>
+        <Card className="p-4">Your record is not linked yet. Please ask the admin.</Card>
       ) : (
         students.map((s) => {
           const mine = records.filter((r) => r.student_id === s.id);
@@ -69,6 +70,10 @@ export function ParentView() {
       )}
       <h2 className="pt-2 text-lg font-semibold">Notices</h2>
       <Posts />
+      <details>
+        <summary className="py-2 font-semibold">Change password</summary>
+        <ChangePassword onDone={() => {}} />
+      </details>
     </div>
   );
 }

@@ -1,17 +1,20 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
-  ArrowLeft, BarChart3, BookOpen, ClipboardCheck, Home, LayoutDashboard,
+  ArrowLeft, BarChart3, CalendarDays, KeyRound, BookOpen, ClipboardCheck, Home, LayoutDashboard,
   LogOut, Menu, User, UserCog, Users,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Toaster } from "@/components/ui/sonner";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ChangePassword } from "@/components/auth/ChangePassword";
 import { useAuth } from "@/components/auth/AuthGate";
 
 const menu = [
   { heading: "Learning & Academics", items: [
     { title: "Home", url: "/", icon: Home },
     { title: "Class Attendance", url: "/today", icon: ClipboardCheck },
+    { title: "Calendar", url: "/calendar", icon: CalendarDays },
     { title: "Classroom", url: "/classes", icon: BookOpen },
     { title: "Students", url: "/students", icon: Users },
   ] },
@@ -42,6 +45,7 @@ export function AppShell({
 }) {
   const { role, name, signOut } = useAuth();
   const [open, setOpen] = useState(false);
+  const [changing, setChanging] = useState(false);
   const router = useRouter();
   const path = useRouterState({ select: (s) => s.location.pathname });
 
@@ -87,6 +91,10 @@ export function AppShell({
                     ))}
                 </div>
               ))}
+              <button onClick={() => { setOpen(false); setChanging(true); }}
+                className="mt-4 flex w-full items-center gap-5 border-t px-2 pt-4">
+                <KeyRound className="h-5 w-5 text-muted-foreground" /> Change password
+              </button>
               <button onClick={signOut} className="mt-4 flex w-full items-center gap-5 border-t px-2 pt-4">
                 <LogOut className="h-5 w-5 text-muted-foreground" /> Sign out
               </button>
@@ -109,6 +117,14 @@ export function AppShell({
           </Link>
         ))}
       </nav>
+      <Dialog open={changing} onOpenChange={setChanging}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change password</DialogTitle>
+          </DialogHeader>
+          <ChangePassword onDone={() => setChanging(false)} />
+        </DialogContent>
+      </Dialog>
       <Toaster richColors position="top-center" />
     </div>
   );

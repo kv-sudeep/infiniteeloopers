@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
-import { Download, Search, MessageCircle, SlidersHorizontal, Check, X } from "lucide-react";
+import { Download, Search, MessageCircle, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
@@ -20,8 +20,10 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/attendance")({
   head: () => ({ meta: [{ title: "Attendance — SLR Tuition" }] }),
-  validateSearch: (s: Record<string, unknown>): { class?: string } =>
-    typeof s.class === "string" ? { class: s.class } : {},
+  validateSearch: (s: Record<string, unknown>): { class?: string; date?: string } => ({
+    ...(typeof s.class === "string" ? { class: s.class } : {}),
+    ...(typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
+  }),
   component: AttendancePage,
 });
 
@@ -30,7 +32,7 @@ const box = "h-9 rounded-md border border-input bg-popover px-2 text-sm";
 function AttendancePage() {
   const { userId } = useAuth();
   const [waiting, setWaiting] = useState(() => pendingMarks(userId).length);
-  const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [date, setDate] = useState(Route.useSearch().date ?? format(new Date(), "yyyy-MM-dd"));
   const [students, setStudents] = useState<Student[]>([]);
   const [records, setRecords] = useState<Record<string, AttendanceStatus>>({});
   const [markedAt, setMarkedAt] = useState<Record<string, string>>({});
@@ -260,71 +262,37 @@ function AttendancePage() {
             const late = status && lim && markedAt[s.id] && new Date(markedAt[s.id]) > lim;
             const link = status === "absent" ? absentMessageLink(s, date) : null;
             return (
-              <Card
-                key={s.id}
-                data-student={s.name}
-                className="flex flex-wrap items-start gap-2 p-3"
-              >
+              <Card key={s.id} data-student={s.name} className="flex items-center gap-2 px-2 py-1.5">
                 <StudentAvatar photo={s.photo} small />
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium uppercase">{s.name}</p>
-                  <p className="text-muted-foreground">{s.roll_number}</p>
-                  <p className="text-muted-foreground">{s.place || "---"}</p>
-                  <p className="truncate text-muted-foreground">{s.email || "---"}</p>
-                  {late && <p className="text-xs text-destructive">Marked late</p>}
-                  {link && (
-                    <a
-                      href={link}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`WhatsApp parent of ${s.name}`}
-                      className="mt-1 inline-flex items-center gap-1 text-sm text-success"
-                    >
-                      <MessageCircle className="h-4 w-4" /> Tell parent
-                    </a>
-                  )}
+                  <p className="truncate text-sm font-medium uppercase">{s.name}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {s.roll_number}
+                    {late && <span className="text-destructive"> · Marked late</span>}
+                  </p>
                 </div>
-                <div className="flex gap-1.5 self-center text-center text-xs text-muted-foreground">
-                  {(["present", "absent"] as const).map((st) => (
-                    <div key={st}>
-                      <button
-                        aria-label={st}
-                        aria-pressed={status === st}
-                        onClick={() => save([s], st)}
-                        className={cn(
-                          "flex h-10 w-10 items-center justify-center rounded-full border bg-card",
-                          status === st &&
-                            (st === "present"
-                              ? "border-success bg-success text-success-foreground"
-                              : "border-destructive bg-destructive text-destructive-foreground"),
-                        )}
-                      >
-                        {status === st &&
-                          (st === "present" ? (
-                            <Check className="h-5 w-5" />
-                          ) : (
-                            <X className="h-5 w-5" />
-                          ))}
-                      </button>
-                      <p className="mt-1 capitalize">{st}</p>
-                    </div>
-                  ))}
-                  <div>
-                    <select
-                      aria-label="Other"
-                      value={status === "late" ? "late" : ""}
-                      onChange={(e) => e.target.value === "late" && save([s], "late")}
-                      className={cn(
-                        "h-10 w-[4.5rem] rounded-full border bg-card px-1 text-sm",
-                        status === "late" && "bg-warning text-warning-foreground",
-                      )}
-                    >
-                      <option value="">Select</option>
-                      <option value="late">Late</option>
-                    </select>
-                    <p className="mt-1">Other</p>
-                  </div>
-                </div>
+                {link && (
+                  <a href={link} target="_blank" rel="noreferrer" title="Tell parent on WhatsApp"
+                    aria-label={`WhatsApp parent of ${s.name}`} className="p-1 text-success">
+                    <MessageCircle className="h-5 w-5" />
+                  </a>
+                )}
+                {(["present", "late", "absent"] as const).map((st) => (
+                  <button
+                    key={st}
+                    aria-label={st}
+                    aria-pressed={status === st}
+                    onClick={() => save([s], st)}
+                    className={cn(
+                      "h-8 w-8 shrink-0 rounded-full border bg-card text-xs font-semibold",
+                      status === st && st === "present" && "border-success bg-success text-success-foreground",
+                      status === st && st === "late" && "bg-warning text-warning-foreground",
+                      status === st && st === "absent" && "border-destructive bg-destructive text-destructive-foreground",
+                    )}
+                  >
+                    {st[0].toUpperCase()}
+                  </button>
+                ))}
               </Card>
             );
           })

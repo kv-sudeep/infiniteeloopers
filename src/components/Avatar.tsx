@@ -1,7 +1,7 @@
 import { User } from "lucide-react";
 
 export function StudentAvatar({ photo, small }: { photo?: string | null; small?: boolean }) {
-  const size = small ? "h-11 w-11" : "h-14 w-14";
+  const size = small ? "h-9 w-9" : "h-14 w-14";
   return photo ? (
     <img src={photo} alt="" className={`${size} shrink-0 rounded-full object-cover`} />
   ) : (

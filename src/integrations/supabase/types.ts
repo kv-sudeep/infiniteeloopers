@@ -59,9 +59,9 @@ export type Database = {
         Relationships: []
       }
       profiles: {
-        Row: { id: string; email: string | null; full_name: string | null; role: "pending" | "admin" | "teacher" | "parent"; created_at: string }
-        Insert: { id?: string; email?: string | null; full_name?: string | null; role?: "pending" | "admin" | "teacher" | "parent"; created_at?: string }
-        Update: { id?: string; email?: string | null; full_name?: string | null; role?: "pending" | "admin" | "teacher" | "parent"; created_at?: string }
+        Row: { id: string; email: string | null; full_name: string | null; role: "pending" | "admin" | "teacher" | "parent" | "student"; created_at: string; must_change_password: boolean }
+        Insert: { id?: string; email?: string | null; full_name?: string | null; role?: "pending" | "admin" | "teacher" | "parent" | "student"; created_at?: string; must_change_password?: boolean }
+        Update: { id?: string; email?: string | null; full_name?: string | null; role?: "pending" | "admin" | "teacher" | "parent" | "student"; created_at?: string; must_change_password?: boolean }
         Relationships: []
       }
       parent_students: {
@@ -117,7 +117,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      password_changed: { Args: never; Returns: undefined }
     }
     Enums: {
       attendance_status: "present" | "absent" | "late"
