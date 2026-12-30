@@ -37,7 +37,7 @@ import type { AttendanceRecord, Student } from "@/lib/types";
 import { exportToExcel, buildRangeExport } from "@/lib/export";
 
 export const Route = createFileRoute("/reports")({
-  head: () => ({ meta: [{ title: "Reports — Attend" }] }),
+  head: () => ({ meta: [{ title: "Reports — SLR Tuition" }] }),
   component: ReportsPage,
 });
 

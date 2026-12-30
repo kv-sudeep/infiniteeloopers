@@ -19,11 +19,11 @@ export function AppShell({
       <SceneBackground />
       <div className="relative flex min-h-screen w-full bg-transparent">
         <AppSidebar />
-        <div className="flex flex-1 flex-col">
-          <header className="sticky top-0 z-10 flex h-14 items-center gap-3 border-b border-border/60 bg-background/60 px-4 backdrop-blur-xl md:px-6">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-3 py-2 border-b border-border/60 bg-background/60 px-4 backdrop-blur-xl md:px-6">
             <SidebarTrigger />
             <h1 className="font-serif text-xl">{title}</h1>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {actions}
             <SceneSettingsPanel />
           </div>

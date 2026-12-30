@@ -5,6 +5,9 @@ import {
   ClipboardCheck,
   BarChart3,
   GraduationCap,
+  School,
+  UserCog,
+  LogOut,
 } from "lucide-react";
 import {
   Sidebar,
@@ -18,16 +21,20 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useAuth } from "@/components/auth/AuthGate";
 
 const items = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
+  { title: "Classes", url: "/classes", icon: School },
   { title: "Students", url: "/students", icon: Users },
   { title: "Attendance", url: "/attendance", icon: ClipboardCheck },
   { title: "Reports", url: "/reports", icon: BarChart3 },
+  { title: "Users", url: "/users", icon: UserCog },
 ];
 
 export function AppSidebar() {
   const { state } = useSidebar();
+  const { role, signOut } = useAuth();
   const collapsed = state === "collapsed";
   const pathname = useRouterState({ select: (s) => s.location.pathname });
 
@@ -40,8 +47,8 @@ export function AppSidebar() {
           </div>
           {!collapsed && (
             <div className="flex flex-col leading-tight">
-              <span className="font-serif text-base font-semibold">Attend</span>
-              <span className="text-xs text-muted-foreground">Student tracker</span>
+              <span className="font-serif text-base font-semibold">SLR Tuition</span>
+              <span className="text-xs text-muted-foreground">Attendance</span>
             </div>
           )}
         </div>
@@ -51,7 +58,7 @@ export function AppSidebar() {
           <SidebarGroupLabel>Workspace</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {items.map((item) => {
+              {items.filter((i) => role === "admin" || i.url !== "/users").map((item) => {
                 const active = pathname === item.url;
                 return (
                   <SidebarMenuItem key={item.url}>
@@ -64,6 +71,12 @@ export function AppSidebar() {
                   </SidebarMenuItem>
                 );
               })}
+              <SidebarMenuItem>
+                <SidebarMenuButton onClick={signOut}>
+                  <LogOut className="h-4 w-4" />
+                  {!collapsed && <span>Sign out</span>}
+                </SidebarMenuButton>
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>

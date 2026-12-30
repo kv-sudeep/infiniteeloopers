@@ -1,5 +1,5 @@
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Float, MeshDistortMaterial, Environment } from "@react-three/drei";
+import { Float, MeshDistortMaterial } from "@react-three/drei";
 import { useRef } from "react";
 import type { Mesh } from "three";
 import { useSceneSettings } from "@/lib/scene-settings";
@@ -53,13 +53,13 @@ export default function Scene() {
     speed?: number;
     scale?: number;
   }> = [
-    { position: [-4, 1.5, -1], color: "#c9a98a", geometry: "sphere", scale: 1.1 },
-    { position: [4.5, -1, -2], color: "#a08770", geometry: "torusKnot", speed: 0.8, scale: 0.9 },
-    { position: [-3, -2, -3], color: "#d4c4a8", geometry: "icosa", speed: 1.2, scale: 0.8 },
-    { position: [3.5, 2.5, -4], color: "#8b7355", geometry: "torus", speed: 0.6, scale: 0.7 },
-    { position: [0, -3, -5], color: "#e0d4ba", geometry: "sphere", speed: 0.9, scale: 1.3 },
-    { position: [-5.5, 0, -6], color: "#b89a78", geometry: "box", speed: 0.7, scale: 0.6 },
-    { position: [5, 0.5, -7], color: "#d8c4a0", geometry: "icosa", speed: 1.1, scale: 0.9 },
+    { position: [-4, 1.5, -1], color: "#8fd3f4", geometry: "sphere", scale: 1.1 },
+    { position: [4.5, -1, -2], color: "#f6a6c9", geometry: "torusKnot", speed: 0.8, scale: 0.9 },
+    { position: [-3, -2, -3], color: "#b9b4f6", geometry: "icosa", speed: 1.2, scale: 0.8 },
+    { position: [3.5, 2.5, -4], color: "#ffc2a8", geometry: "torus", speed: 0.6, scale: 0.7 },
+    { position: [0, -3, -5], color: "#a8e0ff", geometry: "sphere", speed: 0.9, scale: 1.3 },
+    { position: [-5.5, 0, -6], color: "#d7b3f5", geometry: "box", speed: 0.7, scale: 0.6 },
+    { position: [5, 0.5, -7], color: "#f9c5dd", geometry: "icosa", speed: 1.1, scale: 0.9 },
   ];
   // intensity 0..1 controls how many shapes render (min 1)
   const count = Math.max(1, Math.round(allShapes.length * Math.max(0.05, intensity)));
@@ -73,8 +73,8 @@ export default function Scene() {
       style={{ width: "100%", height: "100%" }}
     >
       <ambientLight intensity={0.6} />
-      <directionalLight position={[5, 5, 5]} intensity={1.1} color="#f5e6c8" />
-      <directionalLight position={[-5, -3, -2]} intensity={0.4} color="#c9b99a" />
+      <directionalLight position={[5, 5, 5]} intensity={1.1} color="#ffe3ef" />
+      <directionalLight position={[-5, -3, -2]} intensity={0.4} color="#b7d4ff" />
 
       {shapes.map((s, i) => (
         <FloatingShape
@@ -87,7 +87,7 @@ export default function Scene() {
         />
       ))}
 
-      <Environment preset="sunset" />
+      <hemisphereLight args={["#ffffff", "#c5c9f5", 1.2]} />
     </Canvas>
   );
 }

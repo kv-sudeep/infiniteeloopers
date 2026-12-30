@@ -7,6 +7,8 @@ export interface Student {
   class_section: string;
   email: string | null;
   phone: string | null;
+  parent_name: string | null;
+  place: string | null;
   created_at: string;
   updated_at: string;
 }

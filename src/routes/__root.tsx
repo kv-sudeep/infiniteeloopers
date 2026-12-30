@@ -1,5 +1,7 @@
 import { Outlet, Link, createRootRoute, HeadContent, Scripts } from "@tanstack/react-router";
 
+import { useEffect } from "react";
+import { AuthGate } from "@/components/auth/AuthGate";
 import appCss from "../styles.css?url";
 
 function NotFoundComponent() {
@@ -29,17 +31,14 @@ export const Route = createRootRoute({
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Attend — Student Attendance Manager" },
+      { title: "SLR Tuition — Attendance" },
       { name: "description", content: "Manage students, mark daily attendance, and export reports." },
-      { property: "og:title", content: "Attend — Student Attendance Manager" },
+      { property: "og:title", content: "SLR Tuition — Attendance" },
       { property: "og:description", content: "Manage students, mark daily attendance, and export reports." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
-      { name: "twitter:site", content: "@Lovable" },
-      { name: "twitter:title", content: "Attend — Student Attendance Manager" },
+      { name: "twitter:title", content: "SLR Tuition — Attendance" },
       { name: "twitter:description", content: "Manage students, mark daily attendance, and export reports." },
-      { property: "og:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/134b5028-8ea6-4cba-b32b-bffdce00a5f7" },
-      { name: "twitter:image", content: "https://storage.googleapis.com/gpt-engineer-file-uploads/attachments/og-images/134b5028-8ea6-4cba-b32b-bffdce00a5f7" },
     ],
     links: [
       {
@@ -68,5 +67,14 @@ function RootShell({ children }: { children: React.ReactNode }) {
 }
 
 function RootComponent() {
-  return <Outlet />;
+  useEffect(() => {
+    if (import.meta.env.PROD && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js");
+    }
+  }, []);
+  return (
+    <AuthGate>
+      <Outlet />
+    </AuthGate>
+  );
 }

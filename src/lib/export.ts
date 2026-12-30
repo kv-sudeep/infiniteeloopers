@@ -56,5 +56,7 @@ export function buildStudentsExport(students: Student[]) {
     Class: s.class_section,
     Email: s.email ?? "",
     Phone: s.phone ?? "",
+    "Parent Name": s.parent_name ?? "",
+    Place: s.place ?? "",
   }));
 }

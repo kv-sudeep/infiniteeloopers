@@ -34,11 +34,13 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/components/auth/AuthGate";
+import { cached } from "@/lib/offline";
 import type { Student } from "@/lib/types";
 import { exportToExcel, buildStudentsExport } from "@/lib/export";
 
 export const Route = createFileRoute("/students")({
-  head: () => ({ meta: [{ title: "Students — Attend" }] }),
+  head: () => ({ meta: [{ title: "Students — SLR Tuition" }] }),
   component: StudentsPage,
 });
 
@@ -48,6 +50,8 @@ type FormState = {
   class_section: string;
   email: string;
   phone: string;
+  parent_name: string;
+  place: string;
 };
 
 const empty: FormState = {
@@ -56,6 +60,8 @@ const empty: FormState = {
   class_section: "",
   email: "",
   phone: "",
+  parent_name: "",
+  place: "",
 };
 
 function StudentsPage() {
@@ -67,15 +73,18 @@ function StudentsPage() {
   const [form, setForm] = useState<FormState>(empty);
   const [confirmDelete, setConfirmDelete] = useState<Student | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const isAdmin = useAuth().role === "admin";
+  const [classes, setClasses] = useState<string[]>([]);
 
   async function load() {
     setLoading(true);
-    const { data, error } = await supabase
-      .from("students")
-      .select("*")
-      .order("roll_number");
-    if (error) toast.error(error.message);
-    else setStudents((data ?? []) as Student[]);
+    const [s, c] = await Promise.all([
+      cached<Student>("students", supabase.from("students").select("*").order("roll_number")),
+      cached<{ name: string }>("classes", supabase.from("classes").select("name").order("name")),
+    ]);
+    if (s.error) toast.error(s.error);
+    setStudents(s.data);
+    setClasses(c.data.map((x) => x.name));
     setLoading(false);
   }
   useEffect(() => {
@@ -95,6 +104,8 @@ function StudentsPage() {
       class_section: s.class_section,
       email: s.email ?? "",
       phone: s.phone ?? "",
+      parent_name: s.parent_name ?? "",
+      place: s.place ?? "",
     });
     setOpen(true);
   }
@@ -110,6 +121,8 @@ function StudentsPage() {
       class_section: form.class_section.trim(),
       email: form.email.trim() || null,
       phone: form.phone.trim() || null,
+      parent_name: form.parent_name.trim() || null,
+      place: form.place.trim() || null,
     };
     const { error } = editing
       ? await supabase.from("students").update(payload).eq("id", editing.id)
@@ -149,10 +162,20 @@ function StudentsPage() {
             class_section: (r.class_section || r.Class || r.class || "").trim(),
             email: (r.email || r.Email || "").trim() || null,
             phone: (r.phone || r.Phone || "").trim() || null,
+            parent_name: (r.parent_name || r["Parent Name"] || "").trim() || null,
+            place: (r.place || r.Place || "").trim() || null,
           }))
           .filter((r) => r.name && r.roll_number && r.class_section);
         if (!rows.length) {
           toast.error("No valid rows found. Need: name, roll_number, class_section");
+          return;
+        }
+        const names = [...new Set(rows.map((r) => r.class_section))];
+        const added = await supabase
+          .from("classes")
+          .upsert(names.map((name) => ({ name })), { onConflict: "name", ignoreDuplicates: true });
+        if (added.error) {
+          toast.error(added.error.message);
           return;
         }
         const { error } = await supabase
@@ -173,7 +196,8 @@ function StudentsPage() {
       !q ||
       s.name.toLowerCase().includes(q) ||
       s.roll_number.toLowerCase().includes(q) ||
-      s.class_section.toLowerCase().includes(q)
+      s.class_section.toLowerCase().includes(q) ||
+      (s.place ?? "").toLowerCase().includes(q)
     );
   });
 
@@ -182,6 +206,8 @@ function StudentsPage() {
       title="Students"
       actions={
         <>
+          {isAdmin && (
+            <>
           <input
             ref={fileRef}
             type="file"
@@ -200,6 +226,8 @@ function StudentsPage() {
           >
             <Upload className="mr-2 h-4 w-4" /> Import CSV
           </Button>
+            </>
+          )}
           <Button
             variant="outline"
             size="sm"
@@ -210,9 +238,11 @@ function StudentsPage() {
           >
             <Download className="mr-2 h-4 w-4" /> Export
           </Button>
-          <Button size="sm" onClick={openCreate}>
-            <Plus className="mr-2 h-4 w-4" /> Add Student
-          </Button>
+          {isAdmin && (
+            <Button size="sm" onClick={openCreate}>
+              <Plus className="mr-2 h-4 w-4" /> Add Student
+            </Button>
+          )}
         </>
       }
     >
@@ -234,21 +264,22 @@ function StudentsPage() {
                 <TableHead>Roll No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Class</TableHead>
-                <TableHead>Email</TableHead>
+                <TableHead>Parent</TableHead>
                 <TableHead>Phone</TableHead>
+                <TableHead>Place</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
                     Loading…
                   </TableCell>
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
                     {students.length === 0
                       ? "No students yet. Add one or import a CSV."
                       : "No matches."}
@@ -260,19 +291,25 @@ function StudentsPage() {
                     <TableCell className="font-mono text-sm">{s.roll_number}</TableCell>
                     <TableCell className="font-medium">{s.name}</TableCell>
                     <TableCell>{s.class_section}</TableCell>
-                    <TableCell className="text-muted-foreground">{s.email ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{s.parent_name ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">{s.phone ?? "—"}</TableCell>
+                    <TableCell className="text-muted-foreground">{s.place ?? "—"}</TableCell>
                     <TableCell className="text-right">
-                      <Button variant="ghost" size="icon" onClick={() => openEdit(s)}>
-                        <Pencil className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => setConfirmDelete(s)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {isAdmin && (
+                        <>
+                          <Button variant="ghost" size="icon" aria-label="Edit" onClick={() => openEdit(s)}>
+                            <Pencil className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label="Delete"
+                            onClick={() => setConfirmDelete(s)}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))
@@ -283,7 +320,7 @@ function StudentsPage() {
       </div>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif text-xl">
               {editing ? "Edit student" : "Add student"}
@@ -300,14 +337,28 @@ function StudentsPage() {
                   onChange={(e) => setForm({ ...form, roll_number: e.target.value })}
                 />
               </Field>
-              <Field label="Class / Section *">
-                <Input
+              <Field label="Class *">
+                <select
+                  className="h-9 rounded-md border border-input bg-background px-2 text-sm"
                   value={form.class_section}
                   onChange={(e) => setForm({ ...form, class_section: e.target.value })}
-                  placeholder="e.g. CSE-A"
-                />
+                >
+                  <option value="">{classes.length ? "Choose…" : "Add a class first"}</option>
+                  {classes.map((c) => (
+                    <option key={c}>{c}</option>
+                  ))}
+                </select>
               </Field>
             </div>
+            <Field label="Parent name">
+              <Input
+                value={form.parent_name}
+                onChange={(e) => setForm({ ...form, parent_name: e.target.value })}
+              />
+            </Field>
+            <Field label="Place">
+              <Input value={form.place} onChange={(e) => setForm({ ...form, place: e.target.value })} />
+            </Field>
             <Field label="Email">
               <Input
                 type="email"
@@ -315,8 +366,9 @@ function StudentsPage() {
                 onChange={(e) => setForm({ ...form, email: e.target.value })}
               />
             </Field>
-            <Field label="Phone">
+            <Field label="Parent phone (WhatsApp)">
               <Input
+                type="tel"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
               />

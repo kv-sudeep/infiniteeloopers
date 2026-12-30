@@ -46,6 +46,24 @@ export type Database = {
           },
         ]
       }
+      classes: {
+        Row: { id: string; name: string; created_at: string }
+        Insert: { id?: string; name?: string; created_at?: string }
+        Update: { id?: string; name?: string; created_at?: string }
+        Relationships: []
+      }
+      profiles: {
+        Row: { id: string; email: string | null; full_name: string | null; role: "pending" | "admin" | "teacher" | "parent"; created_at: string }
+        Insert: { id?: string; email?: string | null; full_name?: string | null; role?: "pending" | "admin" | "teacher" | "parent"; created_at?: string }
+        Update: { id?: string; email?: string | null; full_name?: string | null; role?: "pending" | "admin" | "teacher" | "parent"; created_at?: string }
+        Relationships: []
+      }
+      parent_students: {
+        Row: { parent_id: string; student_id: string }
+        Insert: { parent_id?: string; student_id?: string }
+        Update: { parent_id?: string; student_id?: string }
+        Relationships: []
+      }
       students: {
         Row: {
           class_section: string
@@ -54,6 +72,8 @@ export type Database = {
           id: string
           name: string
           phone: string | null
+          parent_name: string | null
+          place: string | null
           roll_number: string
           updated_at: string
         }
@@ -64,6 +84,8 @@ export type Database = {
           id?: string
           name: string
           phone?: string | null
+          parent_name?: string | null
+          place?: string | null
           roll_number: string
           updated_at?: string
         }
@@ -74,6 +96,8 @@ export type Database = {
           id?: string
           name?: string
           phone?: string | null
+          parent_name?: string | null
+          place?: string | null
           roll_number?: string
           updated_at?: string
         }

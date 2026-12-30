@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { format } from "date-fns";
-import { Download, CalendarIcon, Search } from "lucide-react";
+import { Download, CalendarIcon, Search, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
@@ -23,16 +23,21 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/components/auth/AuthGate";
+import { cached, pendingMarks, queueMarks, syncMarks, type Mark } from "@/lib/offline";
+import { absentMessageLink } from "@/lib/whatsapp";
 import type { AttendanceStatus, AttendanceRecord, Student } from "@/lib/types";
 import { exportToExcel, buildDailyExport } from "@/lib/export";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/attendance")({
-  head: () => ({ meta: [{ title: "Attendance — Attend" }] }),
+  head: () => ({ meta: [{ title: "Attendance — SLR Tuition" }] }),
   component: AttendancePage,
 });
 
 function AttendancePage() {
+  const { userId } = useAuth();
+  const [waiting, setWaiting] = useState(() => pendingMarks(userId).length);
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [students, setStudents] = useState<Student[]>([]);
   const [records, setRecords] = useState<Record<string, AttendanceStatus>>({});
@@ -43,14 +48,22 @@ function AttendancePage() {
   async function load() {
     setLoading(true);
     const [s, a] = await Promise.all([
-      supabase.from("students").select("*").order("roll_number"),
-      supabase.from("attendance").select("*").eq("date", date),
+      cached<Student>("students", supabase.from("students").select("*").order("roll_number")),
+      cached<AttendanceRecord>(
+        `attendance:${date}`,
+        supabase.from("attendance").select("*").eq("date", date),
+      ),
     ]);
-    setStudents((s.data ?? []) as Student[]);
+    if (s.error) toast.error(s.error);
+    setStudents(s.data);
     const map: Record<string, AttendanceStatus> = {};
-    ((a.data ?? []) as AttendanceRecord[]).forEach((r) => {
+    a.data.forEach((r) => {
       map[r.student_id] = r.status;
     });
+    // marks still waiting to be sent win over the server copy
+    pendingMarks(userId)
+      .filter((m) => m.date === date)
+      .forEach((m) => (map[m.student_id] = m.status));
     setRecords(map);
     setLoading(false);
   }
@@ -74,40 +87,34 @@ function AttendancePage() {
     );
   });
 
-  async function setStatus(student: Student, status: AttendanceStatus) {
-    setRecords((prev) => ({ ...prev, [student.id]: status }));
-    const { error } = await supabase.from("attendance").upsert(
-      {
-        student_id: student.id,
-        date,
-        status,
-        marked_at: new Date().toISOString(),
-      },
-      { onConflict: "student_id,date" },
-    );
-    if (error) {
-      toast.error(error.message);
+  /** Saves on the phone first, then sends. Works without internet. */
+  async function save(list: Student[], status: AttendanceStatus) {
+    const marked_at = new Date().toISOString();
+    const marks: Mark[] = list.map((s) => ({ student_id: s.id, date, status, marked_at }));
+    setRecords((prev) => ({ ...prev, ...Object.fromEntries(list.map((s) => [s.id, status])) }));
+    queueMarks(userId, marks);
+    const { left, rejected } = await syncMarks(userId);
+    setWaiting(left);
+    if (rejected) {
+      toast.error("The server refused some marks");
       void load();
     }
   }
 
   async function markAll(status: AttendanceStatus) {
     if (!visible.length) return;
-    const rows = visible.map((s) => ({
-      student_id: s.id,
-      date,
-      status,
-      marked_at: new Date().toISOString(),
-    }));
-    const { error } = await supabase
-      .from("attendance")
-      .upsert(rows, { onConflict: "student_id,date" });
-    if (error) toast.error(error.message);
-    else {
-      toast.success(`Marked ${visible.length} as ${status}`);
-      void load();
-    }
+    await save(visible, status);
+    toast.success(`Marked ${visible.length} as ${status}`);
   }
+
+  useEffect(() => {
+    // a mark made while a send was running goes out on the next tick
+    const t = setInterval(async () => {
+      if (pendingMarks(userId).length) await syncMarks(userId);
+      setWaiting(pendingMarks(userId).length);
+    }, 5000);
+    return () => clearInterval(t);
+  }, [userId]);
 
   function doExport() {
     const recs: AttendanceRecord[] = Object.entries(records).map(
@@ -143,6 +150,11 @@ function AttendancePage() {
       }
     >
       <div className="space-y-5">
+        {waiting > 0 && (
+          <p role="status" className="rounded-lg bg-warning/20 px-4 py-2 text-sm">
+            {waiting} marks saved on this phone. They will be sent when internet is back.
+          </p>
+        )}
         <Card className="border-border/60 p-4 shadow-sm">
           <div className="flex flex-wrap items-end gap-3">
             <div className="grid gap-1.5">
@@ -186,7 +198,7 @@ function AttendancePage() {
                 />
               </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={() => markAll("present")}>
                 Mark all present
               </Button>
@@ -214,7 +226,7 @@ function AttendancePage() {
               <TableRow>
                 <TableHead>Roll</TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead>Class</TableHead>
+                <TableHead className="hidden sm:table-cell">Class</TableHead>
                 <TableHead className="text-right">Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -238,26 +250,41 @@ function AttendancePage() {
                     <TableRow key={s.id}>
                       <TableCell className="font-mono text-sm">{s.roll_number}</TableCell>
                       <TableCell className="font-medium">{s.name}</TableCell>
-                      <TableCell className="text-muted-foreground">{s.class_section}</TableCell>
+                      <TableCell className="hidden text-muted-foreground sm:table-cell">{s.class_section}</TableCell>
                       <TableCell>
-                        <div className="flex justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {status === "absent" &&
+                            (absentMessageLink(s, date) ? (
+                              <a
+                                href={absentMessageLink(s, date)!}
+                                target="_blank"
+                                rel="noreferrer"
+                                aria-label={`WhatsApp parent of ${s.name}`}
+                                title="Send WhatsApp to parent"
+                                className="flex h-8 w-8 items-center justify-center rounded-md border text-success"
+                              >
+                                <MessageCircle className="h-4 w-4" />
+                              </a>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">No phone</span>
+                            ))}
                           <StatusButton
                             label="P"
                             active={status === "present"}
                             tone="success"
-                            onClick={() => setStatus(s, "present")}
+                            onClick={() => save([s], "present")}
                           />
                           <StatusButton
                             label="L"
                             active={status === "late"}
                             tone="warning"
-                            onClick={() => setStatus(s, "late")}
+                            onClick={() => save([s], "late")}
                           />
                           <StatusButton
                             label="A"
                             active={status === "absent"}
                             tone="destructive"
-                            onClick={() => setStatus(s, "absent")}
+                            onClick={() => save([s], "absent")}
                           />
                         </div>
                       </TableCell>

@@ -14,7 +14,7 @@ export function SceneBackground() {
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       style={{
         background:
-          "radial-gradient(ellipse at top, oklch(0.97 0.02 80) 0%, oklch(0.985 0.008 85) 60%)",
+          "radial-gradient(circle at 100% 0%, #ffd9c7 0%, transparent 45%), radial-gradient(circle at 0% 100%, #c5c9f5 0%, transparent 55%), linear-gradient(135deg, #cfe6fb 0%, #e9e4fa 50%, #f8e1ee 100%)",
       }}
     >
       {mounted && enabled && (

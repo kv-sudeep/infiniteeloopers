@@ -25,7 +25,7 @@ import type { Student, AttendanceRecord } from "@/lib/types";
 
 export const Route = createFileRoute("/")({
   head: () => ({
-    meta: [{ title: "Dashboard — Attend" }],
+    meta: [{ title: "Dashboard — SLR Tuition" }],
   }),
   component: Dashboard,
 });
