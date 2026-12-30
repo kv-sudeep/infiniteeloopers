@@ -80,6 +80,7 @@ export type Database = {
           phone: string | null
           parent_name: string | null
           place: string | null
+          photo: string | null
           roll_number: string
           updated_at: string
         }
@@ -92,6 +93,7 @@ export type Database = {
           phone?: string | null
           parent_name?: string | null
           place?: string | null
+          photo?: string | null
           roll_number: string
           updated_at?: string
         }
@@ -104,6 +106,7 @@ export type Database = {
           phone?: string | null
           parent_name?: string | null
           place?: string | null
+          photo?: string | null
           roll_number?: string
           updated_at?: string
         }

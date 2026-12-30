@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import Papa from "papaparse";
-import { Plus, Pencil, Trash2, Upload, Download, Search, User } from "lucide-react";
+import { Plus, Pencil, Trash2, Upload, Download, Search } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { StudentAvatar, shrinkPhoto } from "@/components/Avatar";
 import { useAuth } from "@/components/auth/AuthGate";
 import { cached } from "@/lib/offline";
 import type { Student } from "@/lib/types";
@@ -46,6 +47,7 @@ type FormState = {
   phone: string;
   parent_name: string;
   place: string;
+  photo: string;
 };
 
 const empty: FormState = {
@@ -56,6 +58,7 @@ const empty: FormState = {
   phone: "",
   parent_name: "",
   place: "",
+  photo: "",
 };
 
 function StudentsPage() {
@@ -103,6 +106,7 @@ function StudentsPage() {
       phone: s.phone ?? "",
       parent_name: s.parent_name ?? "",
       place: s.place ?? "",
+      photo: s.photo ?? "",
     });
     setOpen(true);
   }
@@ -120,6 +124,7 @@ function StudentsPage() {
       phone: form.phone.trim() || null,
       parent_name: form.parent_name.trim() || null,
       place: form.place.trim() || null,
+      photo: form.photo || null,
     };
     const { error } = editing
       ? await supabase.from("students").update(payload).eq("id", editing.id)
@@ -272,9 +277,7 @@ function StudentsPage() {
         ) : (
           filtered.map((s) => (
             <Card key={s.id} className="flex items-start gap-4 p-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-muted">
-                <User className="h-8 w-8 text-muted-foreground" />
-              </div>
+              <StudentAvatar photo={s.photo} />
               <button
                 className="min-w-0 flex-1 text-left"
                 aria-expanded={viewing === s.id}
@@ -315,6 +318,25 @@ function StudentsPage() {
             </DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-2">
+            <Field label="Photo">
+              <div className="flex items-center gap-3">
+                <StudentAvatar photo={form.photo} />
+                <Input
+                  type="file"
+                  accept="image/*"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    try {
+                      const photo = await shrinkPhoto(file);
+                      setForm((f) => ({ ...f, photo }));
+                    } catch {
+                      toast.error("Could not read that picture");
+                    }
+                  }}
+                />
+              </div>
+            </Field>
             <Field label="Name *">
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             </Field>

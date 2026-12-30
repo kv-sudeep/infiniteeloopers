@@ -71,15 +71,15 @@
   --link: oklch(0.6 0.17 245);
   --background: oklch(0.955 0 0);
   --foreground: oklch(0.24 0 0);
-  --card: oklch(1 0 0);
+  --card: oklch(1 0 0 / 0.45);
   --card-foreground: oklch(0.24 0 0);
-  --popover: oklch(1 0 0);
+  --popover: oklch(1 0 0 / 0.88);
   --popover-foreground: oklch(0.24 0 0);
   --primary: oklch(0.63 0.245 28);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.96 0.02 250);
   --secondary-foreground: oklch(0.3 0 0);
-  --muted: oklch(0.94 0 0);
+  --muted: oklch(1 0 0 / 0.55);
   --muted-foreground: oklch(0.48 0 0);
   --accent: oklch(0.95 0.01 25);
   --accent-foreground: oklch(0.24 0 0);
@@ -148,7 +148,6 @@
   }
 
   body {
-    background-color: var(--color-background);
     color: var(--color-foreground);
   }
 }
@@ -159,4 +158,46 @@
 *::after {
   animation: none !important;
   transition: none !important;
+}
+
+/* Glass look: soft colours behind, see-through panels on top (no movement) */
+body {
+  background:
+    radial-gradient(circle at 100% 0%, #ffd0bd 0%, transparent 45%),
+    radial-gradient(circle at 0% 100%, #b9bdf2 0%, transparent 55%),
+    linear-gradient(135deg, #c6e4fb 0%, #e6dffa 50%, #f8d9ea 100%) fixed;
+}
+[data-slot="card"],
+nav,
+[role="dialog"] {
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+[data-slot="card"] {
+  border-color: rgb(255 255 255 / 0.7);
+}
+header {
+  background-color: color-mix(in oklab, var(--primary) 82%, transparent) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* Red glow: mouse over, finger press, or keyboard focus */
+@media (hover: hover) {
+  [data-slot="card"]:hover,
+  main button:hover,
+  main input:hover,
+  main select:hover,
+  nav a:hover,
+  [role="dialog"] a:hover,
+  [role="dialog"] button:hover {
+    box-shadow: 0 0 0 1px #ff2a2a, 0 0 18px 2px rgb(255 42 42 / 0.65) !important;
+  }
+}
+[data-slot="card"]:active,
+button:active,
+nav a:active,
+button:focus-visible,
+a:focus-visible {
+  box-shadow: 0 0 0 1px #ff2a2a, 0 0 18px 2px rgb(255 42 42 / 0.65) !important;
 }

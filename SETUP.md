@@ -6,6 +6,7 @@ The new app does not work until this is done.
 2. Open your database's SQL editor (Lovable Cloud or the Supabase dashboard).
 3. Paste all of `supabase/migrations/20261230100000_slr_tuition.sql` and run it **once**.
 4. Then paste and run `supabase/migrations/20261230160000_timetable_and_posts.sql` **once**.
+5. Then paste and run `supabase/migrations/20261230170000_student_photo.sql` **once**.
 
 ## 2. Make yourself admin
 1. Open the app and tap **New here? Create an account**. Confirm the email if asked.

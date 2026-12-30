@@ -9,6 +9,7 @@ export interface Student {
   phone: string | null;
   parent_name: string | null;
   place: string | null;
+  photo: string | null;
   created_at: string;
   updated_at: string;
 }

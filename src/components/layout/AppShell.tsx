@@ -46,7 +46,7 @@ export function AppShell({
   const path = useRouterState({ select: (s) => s.location.pathname });
 
   return (
-    <div className="min-h-screen bg-background pb-16">
+    <div className="min-h-screen pb-16">
       <header className="sticky top-0 z-20 flex min-h-14 items-center gap-4 bg-primary px-4 py-2 text-primary-foreground shadow">
         {back ? (
           <button aria-label="Back" onClick={() => router.history.back()}>
