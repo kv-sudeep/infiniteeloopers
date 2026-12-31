@@ -5,12 +5,11 @@
 2. Open your database's SQL editor, paste all of `RUN-THIS.sql` and run it **once**.
    (It is the new files in `supabase/migrations` joined together.)
 
-## 2. Create your admin account
-1. Keep **Confirm email** turned ON for now (Authentication settings).
-2. In the app tap **First-time admin setup**, type a new strong password, and confirm from your email.
-   Only sudeep.kv.deep@gmail.com can be admin.
-3. Optional: now turn **Confirm email** OFF, so teachers and students can sign in at once.
-   Do this only after step 2. Keep sign-ups turned ON, because adding users needs it.
+## 2. Admin account
+Only sudeep.kv.deep@gmail.com can be admin. Create that login in your database's
+authentication page (with the email confirmed), then sign in to the app.
+Keep sign-ups turned ON, because adding users needs it. Turn **Confirm email** OFF
+so teachers and students can sign in at once.
 
 ## 3. Daily use
 - **Home**: notices. Admin and teachers tap **+** to post.

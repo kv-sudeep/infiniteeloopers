@@ -11,7 +11,6 @@ import { ChangePassword } from "./ChangePassword";
 import { ParentView } from "./ParentView";
 
 export type Role = "pending" | "admin" | "teacher" | "parent" | "student";
-const SUPER_ADMIN = "sudeep.kv.deep@gmail.com";
 type Auth = { userId: string; name: string; role: Role; signOut: () => Promise<void> };
 
 const Ctx = createContext<Auth | null>(null);
@@ -129,8 +128,6 @@ function Center({ children }: { children: ReactNode }) {
 }
 
 function Login() {
-  // "setup" is only for creating the single admin account the first time
-  const [setup, setSetup] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -138,36 +135,30 @@ function Login() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
-    const { data, error } = setup
-      ? await supabase.auth.signUp({ email: SUPER_ADMIN, password })
-      : await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     setBusy(false);
     if (error) toast.error(error.message);
-    else if (setup && !data.session) toast.success("Check your email to confirm your account");
   }
 
   return (
     <Center>
       <p className="font-serif text-2xl">SLR Tuition</p>
-      <p className="text-sm text-muted-foreground">{setup ? "Create the admin account" : "Sign in"}</p>
+      <p className="text-sm text-muted-foreground">Sign in</p>
       <form onSubmit={submit} className="space-y-3 text-left">
         <div className="grid gap-1.5">
           <Label htmlFor="email">Email</Label>
-          <Input id="email" type="email" required readOnly={setup} value={setup ? SUPER_ADMIN : email}
+          <Input id="email" type="email" required value={email}
             onChange={(e) => setEmail(e.target.value)} />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="password">Password</Label>
-          <Input id="password" type="password" required minLength={setup ? 8 : 6} value={password}
+          <Input id="password" type="password" required minLength={6} value={password}
             onChange={(e) => setPassword(e.target.value)} />
         </div>
         <Button type="submit" className="w-full" disabled={busy}>
-          {setup ? "Create account" : "Sign in"}
+          Sign in
         </Button>
       </form>
-      <Button variant="link" size="sm" onClick={() => setSetup(!setup)}>
-        {setup ? "Back to sign in" : "First-time admin setup"}
-      </Button>
     </Center>
   );
 }
