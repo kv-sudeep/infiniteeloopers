@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Award, LogOut } from "lucide-react";
+import { Award, Bell, CalendarDays, ClipboardCheck, LogOut, Menu, User } from "lucide-react";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Toaster } from "@/components/ui/sonner";
@@ -14,7 +15,15 @@ import { cn } from "@/lib/utils";
 import { ChangePassword } from "./ChangePassword";
 import { useAuth } from "./AuthGate";
 
-const tabs = ["Attendance", "Exam Results", "Timetable", "Notices", "Profile"] as const;
+const pages = [
+  { id: "attendance", title: "Attendance", icon: ClipboardCheck },
+  { id: "results", title: "Exam Results", icon: Award },
+  { id: "timetable", title: "Timetable", icon: CalendarDays },
+  { id: "notices", title: "Notices", icon: Bell },
+  { id: "profile", title: "Profile", icon: User },
+] as const;
+
+const fromHash = () => pages.find((p) => `#${p.id}` === window.location.hash) ?? pages[0];
 
 type Data = {
   students: Student[];
@@ -27,8 +36,22 @@ type Data = {
 
 /** Student and parent screen. Everything here is read-only (the database enforces it too). */
 export function ParentView() {
-  const { signOut } = useAuth();
-  const [tab, setTab] = useState<(typeof tabs)[number]>("Attendance");
+  const { signOut, name } = useAuth();
+  const [page, setPage] = useState<(typeof pages)[number]>(pages[0]);
+  const [menu, setMenu] = useState(false);
+  const tab = page.title;
+
+  // the page is kept in the address, so the phone's back button works
+  useEffect(() => {
+    const show = () => setPage(fromHash());
+    show();
+    window.addEventListener("hashchange", show);
+    window.addEventListener("popstate", show);
+    return () => {
+      window.removeEventListener("hashchange", show);
+      window.removeEventListener("popstate", show);
+    };
+  }, []);
   const [data, setData] = useState<Data | null>(null);
   const [kid, setKid] = useState("");
 
@@ -50,19 +73,37 @@ export function ParentView() {
 
   return (
     <div className="mx-auto min-h-screen max-w-lg">
-      <header className="sticky top-0 z-20 bg-primary text-primary-foreground shadow">
-        <div className="flex items-center justify-between px-4 py-3">
-          <h1 className="text-xl font-semibold">Academics</h1>
-          <button aria-label="Sign out" onClick={signOut}><LogOut className="h-5 w-5" /></button>
-        </div>
-        <nav className="flex overflow-x-auto">
-          {tabs.map((t) => (
-            <button key={t} onClick={() => setTab(t)} aria-current={tab === t}
-              className={cn("shrink-0 border-b-4 px-4 py-2 font-medium", tab === t ? "border-primary-foreground" : "border-transparent opacity-70")}>
-              {t}
+      <header className="sticky top-0 z-20 flex min-h-14 items-center gap-4 bg-primary px-4 py-2 text-primary-foreground shadow">
+        <Sheet open={menu} onOpenChange={setMenu}>
+          <SheetTrigger aria-label="Menu">
+            <Menu className="h-6 w-6" />
+          </SheetTrigger>
+          <SheetContent side="left" className="w-[82%] max-w-sm overflow-y-auto p-4">
+            <SheetTitle className="sr-only">Menu</SheetTitle>
+            <div className="flex items-center gap-3 rounded-2xl bg-secondary p-4">
+              <StudentAvatar photo={me?.photo} />
+              <div className="min-w-0">
+                <p className="truncate text-lg font-semibold">{me?.name ?? name}</p>
+                {me && <p className="text-sm text-muted-foreground">Class {me.class_section} · Roll {me.roll_number}</p>}
+                <p className="text-sm text-muted-foreground">SLR Tuition</p>
+              </div>
+            </div>
+            <nav className="mt-4 border-t pt-2">
+              {pages.map((p) => (
+                <a key={p.id} href={`#${p.id}`} onClick={() => setMenu(false)}
+                  aria-current={page.id === p.id ? "page" : undefined}
+                  className={cn("flex items-center gap-5 px-2 py-3", page.id === p.id && "font-semibold text-primary")}>
+                  <p.icon className="h-5 w-5" />
+                  {p.title}
+                </a>
+              ))}
+            </nav>
+            <button onClick={signOut} className="mt-2 flex w-full items-center gap-5 border-t px-2 pt-4">
+              <LogOut className="h-5 w-5 text-muted-foreground" /> Sign out
             </button>
-          ))}
-        </nav>
+          </SheetContent>
+        </Sheet>
+        <h1 className="text-xl font-semibold">{page.title}</h1>
       </header>
       <main className="space-y-3 p-3">
         {!data ? (
