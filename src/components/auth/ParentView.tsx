@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Award, Bell, CalendarDays, ClipboardCheck, LogOut, Menu, User } from "lucide-react";
+import { Award, Bell, BookOpen, Files, FileText, CalendarDays, ClipboardCheck, LogOut, Menu, User } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,13 +17,21 @@ import { useAuth } from "./AuthGate";
 
 const pages = [
   { id: "attendance", title: "Attendance", icon: ClipboardCheck },
+  { id: "classroom", title: "Classroom", icon: BookOpen },
   { id: "results", title: "Exam Results", icon: Award },
   { id: "timetable", title: "Timetable", icon: CalendarDays },
   { id: "notices", title: "Notices", icon: Bell },
   { id: "profile", title: "Profile", icon: User },
 ] as const;
 
-const fromHash = () => pages.find((p) => `#${p.id}` === window.location.hash) ?? pages[0];
+const sections = [
+  { kind: "coursework", title: "Course Work", icon: BookOpen },
+  { kind: "resource", title: "Resources", icon: Files },
+  { kind: "assignment", title: "Assignments", icon: FileText },
+] as const;
+
+const fromHash = () => pages.find((p) => p.id === window.location.hash.slice(1).split("/")[0]) ?? pages[0];
+const sectionFromHash = () => sections.find((x) => window.location.hash === `#classroom/${x.kind}`) ?? null;
 
 type Data = {
   students: Student[];
@@ -39,11 +47,16 @@ export function ParentView() {
   const { signOut, name } = useAuth();
   const [page, setPage] = useState<(typeof pages)[number]>(pages[0]);
   const [menu, setMenu] = useState(false);
+  const [section, setSection] = useState<(typeof sections)[number] | null>(null);
+  const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const tab = page.title;
 
   // the page is kept in the address, so the phone's back button works
   useEffect(() => {
-    const show = () => setPage(fromHash());
+    const show = () => {
+      setPage(fromHash());
+      setSection(sectionFromHash());
+    };
     show();
     window.addEventListener("hashchange", show);
     window.addEventListener("popstate", show);
@@ -65,6 +78,8 @@ export function ParentView() {
         cached<Exam>("me:exams", supabase.from("exams").select("*").order("exam_date", { ascending: false })),
         cached<MarkRow>("me:marks", supabase.from("marks").select("*")),
       ]);
+      const c = await cached<{ id: string; name: string }>("me:classes", supabase.from("classes").select("id, name"));
+      setClasses(c.data);
       setData({ students: s.data, records: a.data, subjects: sub.data, enrolled: en.data, exams: ex.data, marks: m.data });
     })();
   }, []);
@@ -103,7 +118,7 @@ export function ParentView() {
             </button>
           </SheetContent>
         </Sheet>
-        <h1 className="text-xl font-semibold">{page.title}</h1>
+        <h1 className="text-xl font-semibold">{page.id === "classroom" && section ? section.title : page.title}</h1>
       </header>
       <main className="space-y-3 p-3">
         {!data ? (
@@ -123,12 +138,46 @@ export function ParentView() {
                 {data.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             )}
-            <Tab tab={tab} me={me} data={data} />
+            {page.id === "classroom" ? (
+              <Classroom room={classes.find((c) => c.name === me.class_section)} section={section} />
+            ) : (
+              <Tab tab={tab} me={me} data={data} />
+            )}
           </>
         )}
       </main>
       <Toaster richColors position="top-center" />
     </div>
+  );
+}
+
+function Classroom({ room, section }: {
+  room?: { id: string; name: string };
+  section: (typeof sections)[number] | null;
+}) {
+  if (!room) return <Card className="p-4">Your class is not set up yet. Please ask the admin.</Card>;
+  if (section) {
+    return (
+      <>
+        <a href="#classroom" className="block text-link">← Classroom</a>
+        <Posts classId={room.id} kind={section.kind} />
+      </>
+    );
+  }
+  return (
+    <>
+      <Card className="p-4"><p className="text-xl font-medium">{room.name}</p></Card>
+      {sections.map((x) => (
+        <a key={x.kind} href={`#classroom/${x.kind}`} className="block">
+          <Card className="flex items-center gap-4 p-4">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
+              <x.icon className="h-5 w-5" />
+            </span>
+            <span className="text-lg font-semibold">{x.title}</span>
+          </Card>
+        </a>
+      ))}
+    </>
   );
 }
 
