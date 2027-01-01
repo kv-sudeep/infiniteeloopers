@@ -12,6 +12,7 @@ Keep sign-ups turned ON, because adding users needs it. Turn **Confirm email** O
 so teachers and students can sign in at once.
 
 ## 3. Daily use
+- **Menu > Subjects & Marks**: admin adds a subject, picks its class and teacher, and ticks the students. The teacher marks attendance and test marks; press **Declare result** to show marks to students.
 - **Home**: notices. Admin and teachers tap **+** to post.
 - **Classroom**: add classes with their days and time. Open a class for Course Work, Resources, Assignments, Attendance and Students.
 - **Attendance**: classes today, tomorrow and others. Tap a class to mark P, L or A.

@@ -20,4 +20,33 @@ export interface AttendanceRecord {
   date: string;
   status: AttendanceStatus;
   marked_at: string;
+  subject_id: string | null;
+}
+export interface Subject {
+  id: string;
+  name: string;
+  class_id: string;
+  teacher_id: string | null;
+  teacher_name: string | null;
+  days: number[];
+  start_time: string | null;
+  end_time: string | null;
+  venue: string | null;
+}
+export interface Enrolment {
+  student_id: string;
+  subject_id: string;
+}
+export interface Exam {
+  id: string;
+  subject_id: string;
+  title: string;
+  exam_date: string;
+  max_marks: number;
+  declared: boolean;
+}
+export interface MarkRow {
+  exam_id: string;
+  student_id: string;
+  score: number;
 }

@@ -21,6 +21,7 @@ export type Database = {
           marked_at: string
           status: Database["public"]["Enums"]["attendance_status"]
           student_id: string
+          subject_id: string | null
         }
         Insert: {
           date: string
@@ -28,6 +29,7 @@ export type Database = {
           marked_at?: string
           status: Database["public"]["Enums"]["attendance_status"]
           student_id: string
+          subject_id?: string | null
         }
         Update: {
           date?: string
@@ -35,6 +37,7 @@ export type Database = {
           marked_at?: string
           status?: Database["public"]["Enums"]["attendance_status"]
           student_id?: string
+          subject_id?: string | null
         }
         Relationships: [
           {
@@ -45,6 +48,30 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      subjects: {
+        Row: { id: string; name: string; class_id: string; teacher_id: string | null; teacher_name: string | null; days: number[]; start_time: string | null; end_time: string | null; venue: string | null }
+        Insert: { id?: string; name: string; class_id: string; teacher_id?: string | null; teacher_name?: string | null; days?: number[]; start_time?: string | null; end_time?: string | null; venue?: string | null }
+        Update: { id?: string; name?: string; class_id?: string; teacher_id?: string | null; teacher_name?: string | null; days?: number[]; start_time?: string | null; end_time?: string | null; venue?: string | null }
+        Relationships: []
+      }
+      student_subjects: {
+        Row: { student_id: string; subject_id: string }
+        Insert: { student_id: string; subject_id: string }
+        Update: { student_id?: string; subject_id?: string }
+        Relationships: []
+      }
+      exams: {
+        Row: { id: string; subject_id: string; title: string; exam_date: string; max_marks: number; declared: boolean }
+        Insert: { id?: string; subject_id: string; title: string; exam_date?: string; max_marks: number; declared?: boolean }
+        Update: { id?: string; subject_id?: string; title?: string; exam_date?: string; max_marks?: number; declared?: boolean }
+        Relationships: []
+      }
+      marks: {
+        Row: { exam_id: string; student_id: string; score: number }
+        Insert: { exam_id: string; student_id: string; score: number }
+        Update: { exam_id?: string; student_id?: string; score?: number }
+        Relationships: []
       }
       classes: {
         Row: { id: string; name: string; created_at: string; days: number[]; start_time: string | null; end_time: string | null }

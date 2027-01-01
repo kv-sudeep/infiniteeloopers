@@ -11,7 +11,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/components/auth/AuthGate";
 import { cached, pendingMarks, queueMarks, syncMarks, type Mark } from "@/lib/offline";
 import { absentMessageLink } from "@/lib/whatsapp";
-import type { AttendanceStatus, AttendanceRecord, Student } from "@/lib/types";
+import type { AttendanceStatus, AttendanceRecord, Student, Subject, Enrolment } from "@/lib/types";
 import { exportToExcel, buildDailyExport } from "@/lib/export";
 import { StudentAvatar } from "@/components/Avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -20,7 +20,8 @@ import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/attendance")({
   head: () => ({ meta: [{ title: "Attendance — SLR Tuition" }] }),
-  validateSearch: (s: Record<string, unknown>): { class?: string; date?: string } => ({
+  validateSearch: (s: Record<string, unknown>): { class?: string; date?: string; subject?: string } => ({
+    ...(typeof s.subject === "string" ? { subject: s.subject } : {}),
     ...(typeof s.class === "string" ? { class: s.class } : {}),
     ...(typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) ? { date: s.date } : {}),
   }),
@@ -30,12 +31,15 @@ export const Route = createFileRoute("/attendance")({
 const box = "h-9 rounded-md border border-input bg-popover px-2 text-sm";
 
 function AttendancePage() {
-  const { userId } = useAuth();
+  const { userId, role } = useAuth();
   const [waiting, setWaiting] = useState(() => pendingMarks(userId).length);
   const [date, setDate] = useState(Route.useSearch().date ?? format(new Date(), "yyyy-MM-dd"));
   const [students, setStudents] = useState<Student[]>([]);
-  const [records, setRecords] = useState<Record<string, AttendanceStatus>>({});
-  const [markedAt, setMarkedAt] = useState<Record<string, string>>({});
+  const [rows, setRows] = useState<Mark[]>([]);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [enrolled, setEnrolled] = useState<Enrolment[]>([]);
+  const [classIds, setClassIds] = useState<Record<string, string>>({});
+  const [picked, setPicked] = useState<string | null>(Route.useSearch().subject ?? null);
   const [starts, setStarts] = useState<Record<string, string | null>>({});
   const [show, setShow] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -44,35 +48,27 @@ function AttendancePage() {
 
   async function load() {
     setLoading(true);
-    const [s, a, c] = await Promise.all([
+    const [s, a, c, sub, en] = await Promise.all([
       cached<Student>("students", supabase.from("students").select("*").order("roll_number")),
       cached<AttendanceRecord>(
         `attendance:${date}`,
         supabase.from("attendance").select("*").eq("date", date),
       ),
-      cached<{ name: string; start_time: string | null }>(
+      cached<{ id: string; name: string; start_time: string | null }>(
         "class-times",
-        supabase.from("classes").select("name, start_time"),
+        supabase.from("classes").select("id, name, start_time"),
       ),
+      cached<Subject>("subjects", supabase.from("subjects").select("*").order("name")),
+      cached<Enrolment>("enrolments", supabase.from("student_subjects").select("*")),
     ]);
     setStarts(Object.fromEntries(c.data.map((x) => [x.name, x.start_time])));
-    const times: Record<string, string> = {};
-    a.data.forEach((r) => (times[r.student_id] = r.marked_at));
-    pendingMarks(userId)
-      .filter((m) => m.date === date)
-      .forEach((m) => (times[m.student_id] = m.marked_at));
-    setMarkedAt(times);
+    setClassIds(Object.fromEntries(c.data.map((x) => [x.name, x.id])));
+    setSubjects(sub.data);
+    setEnrolled(en.data);
     if (s.error) toast.error(s.error);
     setStudents(s.data);
-    const map: Record<string, AttendanceStatus> = {};
-    a.data.forEach((r) => {
-      map[r.student_id] = r.status;
-    });
-    // marks still waiting to be sent win over the server copy
-    pendingMarks(userId)
-      .filter((m) => m.date === date)
-      .forEach((m) => (map[m.student_id] = m.status));
-    setRecords(map);
+    // marks still waiting to be sent come last, so they win over the server copy
+    setRows([...a.data, ...pendingMarks(userId).filter((m) => m.date === date)]);
     setLoading(false);
   }
 
@@ -85,8 +81,25 @@ function AttendancePage() {
     [students],
   );
 
+  // subjects this person may mark
+  const mine = subjects.filter((x) => role === "admin" || x.teacher_id === userId);
+  const options = mine.filter((x) => classFilter === "all" || x.class_id === classIds[classFilter]);
+  const chosen = picked ?? (role === "teacher" ? (options[0]?.id ?? "") : "");
+  const subject = options.find((x) => x.id === chosen) ?? null;
+  const subjectId = subject?.id ?? null;
+  const takes = new Set(enrolled.filter((e) => e.subject_id === subjectId).map((e) => e.student_id));
+
+  const records: Record<string, AttendanceStatus> = {};
+  const markedAt: Record<string, string> = {};
+  rows
+    .filter((m) => (m.subject_id ?? null) === subjectId)
+    .forEach((m) => {
+      records[m.student_id] = m.status;
+      markedAt[m.student_id] = m.marked_at;
+    });
+
   const visible = students.filter((s) => {
-    if (classFilter !== "all" && s.class_section !== classFilter) return false;
+    if (subject ? !takes.has(s.id) : classFilter !== "all" && s.class_section !== classFilter) return false;
     if (show !== "all" && (records[s.id] ?? "unmarked") !== show) return false;
     const q = search.toLowerCase();
     if (!q) return true;
@@ -96,10 +109,9 @@ function AttendancePage() {
   /** Saves on the phone first, then sends. Works without internet. */
   async function save(list: Student[], status: AttendanceStatus) {
     const marked_at = new Date().toISOString();
-    const marks: Mark[] = list.map((s) => ({ student_id: s.id, date, status, marked_at }));
-    setRecords((prev) => ({ ...prev, ...Object.fromEntries(list.map((s) => [s.id, status])) }));
+    const marks: Mark[] = list.map((s) => ({ student_id: s.id, subject_id: subjectId, date, status, marked_at }));
+    setRows((prev) => [...prev, ...marks]);
     queueMarks(userId, marks);
-    setMarkedAt((prev) => ({ ...prev, ...Object.fromEntries(list.map((s) => [s.id, marked_at])) }));
     const { left, rejected } = await syncMarks(userId);
     setWaiting(left);
     if (rejected) {
@@ -130,8 +142,11 @@ function AttendancePage() {
       date,
       status,
       marked_at: "",
+      subject_id: subjectId,
     }));
-    exportToExcel(buildDailyExport(students, recs, date), `attendance-${date}`, "Daily");
+    const list = subject ? students.filter((s) => takes.has(s.id)) : students;
+    const out = buildDailyExport(list, recs, date).map((r) => ({ ...r, Subject: subject?.name ?? "All" }));
+    exportToExcel(out, `attendance-${date}`, "Daily");
   }
 
   const stats = {
@@ -142,11 +157,13 @@ function AttendancePage() {
   };
 
   const onlyClass = classFilter === "all" ? null : classFilter;
-  const start = onlyClass ? starts[onlyClass] : null;
+  const start = subject?.start_time ?? (onlyClass ? starts[onlyClass] : null);
   // attendance saved more than 2 hours after the class starts counts as marked late
   const limitFor = (cls: string) =>
     starts[cls] ? new Date(new Date(`${date}T${starts[cls]}`).getTime() + 2 * 3600_000) : null;
-  const limit = onlyClass ? limitFor(onlyClass) : null;
+  const limit = subject?.start_time
+    ? new Date(new Date(`${date}T${subject.start_time}`).getTime() + 2 * 3600_000)
+    : onlyClass ? limitFor(onlyClass) : null;
 
   return (
     <AppShell
@@ -170,6 +187,19 @@ function AttendancePage() {
           />
           <span className="text-lg">{start ? clock(start) : "Time not set"}</span>
         </div>
+        {!!options.length && (
+          <select
+            aria-label="Subject"
+            value={subject?.id ?? ""}
+            onChange={(e) => setPicked(e.target.value)}
+            className="h-11 w-full rounded-md border border-input bg-popover px-2"
+          >
+            <option value="">Whole class (no subject)</option>
+            {options.map((x) => (
+              <option key={x.id} value={x.id}>{x.name}</option>
+            ))}
+          </select>
+        )}
         {limit && (
           <p className="border-b pb-2 text-sm">
             The time limit is {format(limit, "hh:mm a 'on' MMM dd, yyyy")}. Attendance taken later

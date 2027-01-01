@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouter, useRouterState } from "@tanstack/react-router";
 import {
-  ArrowLeft, BarChart3, CalendarDays, KeyRound, BookOpen, ClipboardCheck, Home, LayoutDashboard,
+  ArrowLeft, BarChart3, CalendarDays, KeyRound, BookOpen, ClipboardCheck, GraduationCap, Home, LayoutDashboard,
   LogOut, Menu, User, UserCog, Users,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -16,6 +16,7 @@ const menu = [
     { title: "Class Attendance", url: "/today", icon: ClipboardCheck },
     { title: "Calendar", url: "/calendar", icon: CalendarDays },
     { title: "Classroom", url: "/classes", icon: BookOpen },
+    { title: "Subjects & Marks", url: "/subjects", icon: GraduationCap },
     { title: "Students", url: "/students", icon: Users },
   ] },
   { heading: "Administration", items: [
@@ -29,6 +30,7 @@ const tabs = [
   { title: "Home", url: "/", icon: Home },
   { title: "Classroom", url: "/classes", icon: BookOpen },
   { title: "Attendance", url: "/today", icon: ClipboardCheck },
+  { title: "Subjects", url: "/subjects", icon: GraduationCap },
   { title: "Students", url: "/students", icon: Users },
 ] as const;
 

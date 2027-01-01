@@ -1,79 +1,234 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
+import { Award, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { supabase } from "@/integrations/supabase/client";
+import { Toaster } from "@/components/ui/sonner";
 import { Posts } from "@/components/Posts";
-import type { AttendanceRecord, Student } from "@/lib/types";
+import { StudentAvatar } from "@/components/Avatar";
+import { supabase } from "@/integrations/supabase/client";
+import { cached } from "@/lib/offline";
+import { DAYS, timing } from "@/lib/timetable";
+import type { AttendanceRecord, Enrolment, Exam, MarkRow, Student, Subject } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { ChangePassword } from "./ChangePassword";
 import { useAuth } from "./AuthGate";
 
+const tabs = ["Attendance", "Exam Results", "Timetable", "Notices", "Profile"] as const;
+
+type Data = {
+  students: Student[];
+  records: AttendanceRecord[];
+  subjects: Subject[];
+  enrolled: Enrolment[];
+  exams: Exam[];
+  marks: MarkRow[];
+};
+
+/** Student and parent screen. Everything here is read-only (the database enforces it too). */
 export function ParentView() {
   const { signOut } = useAuth();
-  const [students, setStudents] = useState<Student[] | null>(null);
-  const [records, setRecords] = useState<AttendanceRecord[]>([]);
+  const [tab, setTab] = useState<(typeof tabs)[number]>("Attendance");
+  const [data, setData] = useState<Data | null>(null);
+  const [kid, setKid] = useState("");
 
   useEffect(() => {
     void (async () => {
-      const [s, a] = await Promise.all([
-        supabase.from("students").select("*").order("name"),
-        supabase.from("attendance").select("*").order("date", { ascending: false }),
+      const [s, a, sub, en, ex, m] = await Promise.all([
+        cached<Student>("me:students", supabase.from("students").select("*").order("name")),
+        cached<AttendanceRecord>("me:attendance", supabase.from("attendance").select("*").order("date", { ascending: false })),
+        cached<Subject>("me:subjects", supabase.from("subjects").select("*").order("name")),
+        cached<Enrolment>("me:enrolled", supabase.from("student_subjects").select("*")),
+        cached<Exam>("me:exams", supabase.from("exams").select("*").order("exam_date", { ascending: false })),
+        cached<MarkRow>("me:marks", supabase.from("marks").select("*")),
       ]);
-      setStudents((s.data ?? []) as Student[]);
-      setRecords((a.data ?? []) as AttendanceRecord[]);
+      setData({ students: s.data, records: a.data, subjects: sub.data, enrolled: en.data, exams: ex.data, marks: m.data });
     })();
   }, []);
 
+  const me = data?.students.find((s) => s.id === kid) ?? data?.students[0];
+
   return (
-    <div className="mx-auto min-h-screen max-w-lg space-y-4 p-4">
-      <div className="flex items-center justify-between">
-        <h1 className="font-serif text-2xl">SLR Tuition</h1>
-        <Button size="sm" variant="outline" onClick={signOut}>
-          Sign out
-        </Button>
-      </div>
-      {students === null ? (
-        <p>Loading…</p>
-      ) : !students.length ? (
-        <Card className="p-4">Your record is not linked yet. Please ask the admin.</Card>
-      ) : (
-        students.map((s) => {
-          const mine = records.filter((r) => r.student_id === s.id);
-          const came = mine.filter((r) => r.status !== "absent").length;
-          return (
-            <Card key={s.id} className="space-y-2 p-4">
-              <p className="font-serif text-xl">{s.name}</p>
-              <p className="text-sm text-muted-foreground">
-                Class {s.class_section} · Roll {s.roll_number}
-              </p>
-              <p className="text-3xl font-semibold">
-                {mine.length ? `${Math.round((came / mine.length) * 100)}%` : "—"}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                Attended {came} of {mine.length} marked days
-              </p>
-              <ul className="divide-y text-sm">
-                {mine.slice(0, 30).map((r) => (
-                  <li key={r.date} className="flex justify-between py-2">
+    <div className="mx-auto min-h-screen max-w-lg">
+      <header className="sticky top-0 z-20 bg-primary text-primary-foreground shadow">
+        <div className="flex items-center justify-between px-4 py-3">
+          <h1 className="text-xl font-semibold">Academics</h1>
+          <button aria-label="Sign out" onClick={signOut}><LogOut className="h-5 w-5" /></button>
+        </div>
+        <nav className="flex overflow-x-auto">
+          {tabs.map((t) => (
+            <button key={t} onClick={() => setTab(t)} aria-current={tab === t}
+              className={cn("shrink-0 border-b-4 px-4 py-2 font-medium", tab === t ? "border-primary-foreground" : "border-transparent opacity-70")}>
+              {t}
+            </button>
+          ))}
+        </nav>
+      </header>
+      <main className="space-y-3 p-3">
+        {!data ? (
+          <p className="p-4 text-muted-foreground">Loading…</p>
+        ) : tab === "Notices" ? (
+          <Posts />
+        ) : !me ? (
+          <>
+            <Card className="p-4">Your record is not linked yet. Please ask the admin.</Card>
+            {tab === "Profile" && <Card className="p-4"><ChangePassword onDone={() => {}} /></Card>}
+          </>
+        ) : (
+          <>
+            {data.students.length > 1 && (
+              <select aria-label="Student" className="h-10 w-full rounded-md border border-input bg-popover px-2"
+                value={me.id} onChange={(e) => setKid(e.target.value)}>
+                {data.students.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+              </select>
+            )}
+            <Tab tab={tab} me={me} data={data} />
+          </>
+        )}
+      </main>
+      <Toaster richColors position="top-center" />
+    </div>
+  );
+}
+
+const attended = (list: AttendanceRecord[]) => list.filter((r) => r.status !== "absent").length;
+const percent = (list: AttendanceRecord[]) => Math.round((attended(list) / list.length) * 10000) / 100;
+
+function Tab({ tab, me, data }: { tab: string; me: Student; data: Data }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const ids = new Set(data.enrolled.filter((e) => e.student_id === me.id).map((e) => e.subject_id));
+  const subjects = data.subjects.filter((s) => ids.has(s.id));
+  const records = data.records.filter((r) => r.student_id === me.id);
+
+  if (tab === "Attendance") {
+    const general = records.filter((r) => !r.subject_id);
+    const cards = [
+      ...subjects.map((s) => ({ key: s.id, name: s.name, teacher: s.teacher_name, list: records.filter((r) => r.subject_id === s.id) })),
+      ...(general.length ? [{ key: "general", name: "General attendance", teacher: null, list: general }] : []),
+    ];
+    return (
+      <>
+        <Card className="p-4">
+          <p className="text-muted-foreground">Overall attendance</p>
+          <p className={cn("text-3xl font-bold", records.length && percent(records) < 75 && "text-destructive")}>
+            {records.length ? `${percent(records)}%` : "—"}
+          </p>
+          <p className="text-sm text-muted-foreground">{attended(records)} of {records.length} sessions attended</p>
+        </Card>
+        {!cards.length && <Card className="p-4">No subjects yet. Please ask the admin.</Card>}
+        {cards.map((c) => (
+          <Card key={c.key} className="p-4">
+            <button className="flex w-full items-center gap-3 text-left" aria-expanded={open === c.key}
+              onClick={() => setOpen(open === c.key ? null : c.key)}>
+              <span className="min-w-0 flex-1">
+                <span className="block text-lg font-semibold">{c.name}</span>
+                {c.teacher && <span className="block text-sm text-muted-foreground">{c.teacher}</span>}
+                <span className="my-2 block h-2 overflow-hidden rounded-full bg-muted">
+                  <span className="block h-full bg-primary" style={{ width: c.list.length ? `${percent(c.list)}%` : 0 }} />
+                </span>
+                <span className="block text-sm text-muted-foreground">
+                  {c.list.length ? `${attended(c.list)} of ${c.list.length} sessions` : "No sessions yet"}
+                </span>
+              </span>
+              <span className="rounded-xl bg-secondary px-3 py-2 font-bold">{c.list.length ? `${percent(c.list)}%` : "—"}</span>
+            </button>
+            {open === c.key && (
+              <ul className="mt-2 divide-y border-t text-sm">
+                {c.list.slice(0, 40).map((r) => (
+                  <li key={r.id ?? r.date} className="flex justify-between py-2">
                     <span>{format(parseISO(r.date), "EEE, dd MMM")}</span>
-                    <span
-                      className={r.status === "absent" ? "text-destructive" : "text-foreground"}
-                    >
-                      {r.status.toUpperCase()}
-                    </span>
+                    <span className={r.status === "absent" ? "text-destructive" : ""}>{r.status.toUpperCase()}</span>
                   </li>
                 ))}
               </ul>
+            )}
+          </Card>
+        ))}
+      </>
+    );
+  }
+
+  if (tab === "Exam Results") {
+    const exams = data.exams.filter((x) => ids.has(x.subject_id));
+    const declared = exams.filter((x) => x.declared).length;
+    return (
+      <>
+        <p className="text-sm text-muted-foreground">{declared} declared · {exams.length - declared} pending</p>
+        {!exams.length && <Card className="p-4">No tests yet.</Card>}
+        {exams.map((x) => {
+          const mark = data.marks.find((m) => m.exam_id === x.id && m.student_id === me.id);
+          return (
+            <Card key={x.id} className="flex gap-3 p-4">
+              <Award className="h-7 w-7 shrink-0 text-primary" />
+              <div className="min-w-0 flex-1">
+                <p className="text-lg font-semibold">{x.title}</p>
+                <p className="text-sm text-muted-foreground">
+                  {subjects.find((s) => s.id === x.subject_id)?.name} · {format(parseISO(x.exam_date), "dd MMM yyyy")}
+                </p>
+                <p className={cn("mt-1 font-medium", x.declared ? "text-primary" : "text-muted-foreground")}>
+                  {x.declared ? "Result declared" : "Not declared"}
+                </p>
+              </div>
+              {x.declared && (
+                <p className="text-right text-xl font-bold">
+                  {mark ? `${mark.score}/${x.max_marks}` : "—"}
+                </p>
+              )}
             </Card>
           );
-        })
-      )}
-      <h2 className="pt-2 text-lg font-semibold">Notices</h2>
-      <Posts />
-      <details>
-        <summary className="py-2 font-semibold">Change password</summary>
-        <ChangePassword onDone={() => {}} />
-      </details>
-    </div>
+        })}
+      </>
+    );
+  }
+
+  if (tab === "Timetable") {
+    const today = new Date().getDay();
+    const week = Array.from({ length: 7 }, (_, i) => (today + i) % 7);
+    const days = week.map((d, i) => ({
+      title: i === 0 ? "Today" : i === 1 ? "Tomorrow" : DAYS[d],
+      list: subjects.filter((s) => s.days.includes(d)).sort((a, b) => (a.start_time ?? "").localeCompare(b.start_time ?? "")),
+    })).filter((d) => d.list.length);
+    return (
+      <>
+        {!days.length && <Card className="p-4">No class times set yet.</Card>}
+        {days.map((d) => (
+          <section key={d.title} className="space-y-2">
+            <h2 className="text-center font-bold uppercase text-muted-foreground">{d.title}</h2>
+            {d.list.map((s) => (
+              <Card key={s.id} className="p-4">
+                <p className="text-xl">{s.name}</p>
+                <p className="text-muted-foreground">{timing({ ...s })}</p>
+                <p className="text-sm">Teacher: {s.teacher_name ?? "—"}</p>
+                {s.venue && <p className="text-sm">Room: {s.venue}</p>}
+              </Card>
+            ))}
+          </section>
+        ))}
+      </>
+    );
+  }
+
+  const details = [
+    ["Class", me.class_section], ["Roll no", me.roll_number], ["Parent name", me.parent_name],
+    ["Phone", me.phone], ["Place", me.place], ["Subjects", subjects.map((s) => s.name).join(", ")],
+  ];
+  return (
+    <>
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center gap-3">
+          <StudentAvatar photo={me.photo} />
+          <p className="text-xl font-semibold">{me.name}</p>
+        </div>
+        <dl className="space-y-1">
+          {details.map(([k, v]) => (
+            <div key={k} className="flex gap-2">
+              <dt className="w-28 shrink-0 text-muted-foreground">{k}</dt>
+              <dd className="min-w-0 break-words">{v || "—"}</dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+      <Card className="p-4"><ChangePassword onDone={() => {}} /></Card>
+    </>
   );
 }

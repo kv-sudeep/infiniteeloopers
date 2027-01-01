@@ -3,11 +3,13 @@ import type { AttendanceStatus } from "@/lib/types";
 
 export type Mark = {
   student_id: string;
+  subject_id?: string | null; // empty = whole class
   date: string;
   status: AttendanceStatus;
   marked_at: string;
 };
 
+const markKey = (m: Mark) => `${m.student_id}|${m.date}|${m.subject_id ?? ""}`;
 const QUEUE = "slr-queue:";
 const CACHE = "slr-cache:";
 
@@ -46,8 +48,8 @@ export function pendingMarks(userId: string): Mark[] {
 }
 
 export function queueMarks(userId: string, marks: Mark[]) {
-  const map = new Map(pendingMarks(userId).map((m) => [`${m.student_id}|${m.date}`, m]));
-  marks.forEach((m) => map.set(`${m.student_id}|${m.date}`, m));
+  const map = new Map(pendingMarks(userId).map((m) => [markKey(m), m]));
+  marks.forEach((m) => map.set(markKey(m), m));
   write(QUEUE + userId, [...map.values()]);
 }
 
@@ -63,7 +65,10 @@ async function send(userId: string) {
   const batch = pendingMarks(userId);
   if (!batch.length) return { left: 0, rejected: 0 };
   const upsert = (rows: Mark[]) =>
-    supabase.from("attendance").upsert(rows, { onConflict: "student_id,date" });
+    supabase.from("attendance").upsert(
+      rows.map((m) => ({ ...m, subject_id: m.subject_id ?? null })),
+      { onConflict: "student_id,date,subject_id" },
+    );
 
   const done: Mark[] = [];
   let rejected = 0;
@@ -81,9 +86,9 @@ async function send(userId: string) {
       }
     }
   }
-  const sent = new Set(done.map((m) => `${m.student_id}|${m.date}|${m.marked_at}`));
+  const sent = new Set(done.map((m) => `${markKey(m)}|${m.marked_at}`));
   const left = pendingMarks(userId).filter(
-    (m) => !sent.has(`${m.student_id}|${m.date}|${m.marked_at}`),
+    (m) => !sent.has(`${markKey(m)}|${m.marked_at}`),
   );
   write(QUEUE + userId, left);
   return { left: left.length, rejected };

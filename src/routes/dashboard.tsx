@@ -20,6 +20,7 @@ import {
 import { AppShell } from "@/components/layout/AppShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { oneRowPerDay } from "@/lib/attendance";
 import { supabase } from "@/integrations/supabase/client";
 import type { Student, AttendanceRecord } from "@/lib/types";
 
@@ -46,8 +47,8 @@ function Dashboard() {
         supabase.from("attendance").select("*").gte("date", since),
       ]);
       setStudents((s.data ?? []) as Student[]);
-      setTodayRecords((t.data ?? []) as AttendanceRecord[]);
-      setLast7((w.data ?? []) as AttendanceRecord[]);
+      setTodayRecords(oneRowPerDay((t.data ?? []) as AttendanceRecord[]));
+      setLast7(oneRowPerDay((w.data ?? []) as AttendanceRecord[]));
       setLoading(false);
     })();
   }, [today]);

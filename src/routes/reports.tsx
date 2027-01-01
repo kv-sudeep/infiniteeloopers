@@ -32,6 +32,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { oneRowPerDay } from "@/lib/attendance";
 import { supabase } from "@/integrations/supabase/client";
 import type { AttendanceRecord, Student } from "@/lib/types";
 import { exportToExcel, buildRangeExport } from "@/lib/export";
@@ -60,7 +61,7 @@ function ReportsPage() {
         .lte("date", to),
     ]);
     setStudents((s.data ?? []) as Student[]);
-    setRecords((a.data ?? []) as AttendanceRecord[]);
+    setRecords(oneRowPerDay((a.data ?? []) as AttendanceRecord[]));
     setLoading(false);
   }
 
