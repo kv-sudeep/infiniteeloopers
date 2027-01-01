@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useAuth } from "@/components/auth/AuthGate";
 import { supabase } from "@/integrations/supabase/client";
 import { cached } from "@/lib/offline";
+import type { Subject } from "@/lib/types";
 import { DAYS, timing, type ClassRow } from "@/lib/timetable";
 
 export const Route = createFileRoute("/classes")({
@@ -22,7 +23,9 @@ type Row = ClassRow & { students: { count: number }[] };
 const blank = { id: "", name: "", days: [] as number[], start_time: "", end_time: "" };
 
 function ClassesPage() {
-  const isAdmin = useAuth().role === "admin";
+  const { role, userId } = useAuth();
+  const isAdmin = role === "admin";
+  const [subjects, setSubjects] = useState<Subject[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [search, setSearch] = useState("");
   const [form, setForm] = useState<typeof blank | null>(null);
@@ -34,6 +37,8 @@ function ClassesPage() {
     );
     if (error) toast.error(error);
     setRows(data);
+    const s = await cached<Subject>("classroom-subjects", supabase.from("subjects").select("*").order("name"));
+    setSubjects(s.data);
   }
   useEffect(() => {
     void load();
@@ -70,16 +75,33 @@ function ClassesPage() {
     else void load();
   }
 
-  const shown = rows.filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
+  const q = search.toLowerCase();
+  const shown = rows.filter((c) => c.name.toLowerCase().includes(q));
+  const classOf = (id: string) => rows.find((c) => c.id === id)?.name ?? "";
+  const shownSubjects = subjects.filter((s) =>
+    (isAdmin || s.teacher_id === userId) &&
+    `${s.name} ${classOf(s.class_id)} ${s.teacher_name ?? ""}`.toLowerCase().includes(q));
 
   return (
     <AppShell title="Classroom">
       <div className="space-y-2">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
-          <Input className="h-12 bg-card pl-11" placeholder="Search by class…" value={search}
+          <Input className="h-12 bg-card pl-11" placeholder="Search by subject, class, teacher…" value={search}
             onChange={(e) => setSearch(e.target.value)} />
         </div>
+        {!!shownSubjects.length && <h2 className="font-semibold text-muted-foreground">Subjects</h2>}
+        {shownSubjects.map((s) => (
+          <Link key={s.id} to="/subject/$id" params={{ id: s.id }} className="block">
+            <Card className="p-4">
+              <p className="truncate text-lg font-medium">{s.name}</p>
+              <p className="text-sm text-muted-foreground">
+                {classOf(s.class_id)} · {s.teacher_name ?? "No teacher yet"}
+              </p>
+            </Card>
+          </Link>
+        ))}
+        <h2 className="font-semibold text-muted-foreground">Classes</h2>
         {isAdmin && (
           <Button onClick={() => setForm(blank)}>
             <Plus className="mr-2 h-4 w-4" /> Add class

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Award, Bell, BookOpen, Files, FileText, CalendarDays, ClipboardCheck, LogOut, Menu, User } from "lucide-react";
+import { Award, Bell, BookOpen, Files, FileText, Home, Search, CalendarDays, ClipboardCheck, LogOut, Menu, User } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Toaster } from "@/components/ui/sonner";
 import { Posts } from "@/components/Posts";
 import { StudentAvatar } from "@/components/Avatar";
@@ -16,12 +17,22 @@ import { ChangePassword } from "./ChangePassword";
 import { useAuth } from "./AuthGate";
 
 const pages = [
+  { id: "home", title: "SLR Tuition", icon: Home },
   { id: "attendance", title: "Attendance", icon: ClipboardCheck },
   { id: "classroom", title: "Classroom", icon: BookOpen },
   { id: "results", title: "Exam Results", icon: Award },
   { id: "timetable", title: "Timetable", icon: CalendarDays },
   { id: "notices", title: "Notices", icon: Bell },
   { id: "profile", title: "Profile", icon: User },
+] as const;
+
+// icons along the bottom, like the reference
+const bar = [
+  { id: "home", label: "Feed", icon: Home },
+  { id: "classroom", label: "Classroom", icon: BookOpen },
+  { id: "attendance", label: "Attendance", icon: ClipboardCheck },
+  { id: "results", label: "Results", icon: Award },
+  { id: "timetable", label: "Reminders", icon: CalendarDays },
 ] as const;
 
 const sections = [
@@ -31,7 +42,9 @@ const sections = [
 ] as const;
 
 const fromHash = () => pages.find((p) => p.id === window.location.hash.slice(1).split("/")[0]) ?? pages[0];
-const sectionFromHash = () => sections.find((x) => window.location.hash === `#classroom/${x.kind}`) ?? null;
+// address is #classroom/<subject id or "class">/<section>
+const roomFromHash = () => window.location.hash.split("/")[1] ?? null;
+const sectionFromHash = () => sections.find((x) => x.kind === window.location.hash.split("/")[2]) ?? null;
 
 type Data = {
   students: Student[];
@@ -47,7 +60,9 @@ export function ParentView() {
   const { signOut, name } = useAuth();
   const [page, setPage] = useState<(typeof pages)[number]>(pages[0]);
   const [menu, setMenu] = useState(false);
+  const [search, setSearch] = useState<string | null>(null); // null = search box closed
   const [section, setSection] = useState<(typeof sections)[number] | null>(null);
+  const [room, setRoom] = useState<string | null>(null);
   const [classes, setClasses] = useState<{ id: string; name: string }[]>([]);
   const tab = page.title;
 
@@ -56,6 +71,9 @@ export function ParentView() {
     const show = () => {
       setPage(fromHash());
       setSection(sectionFromHash());
+      setRoom(roomFromHash());
+      setSearch(null);
+      window.scrollTo(0, 0);
     };
     show();
     window.addEventListener("hashchange", show);
@@ -87,7 +105,7 @@ export function ParentView() {
   const me = data?.students.find((s) => s.id === kid) ?? data?.students[0];
 
   return (
-    <div className="mx-auto min-h-screen max-w-lg">
+    <div className="mx-auto min-h-screen max-w-lg pb-20">
       <header className="sticky top-0 z-20 flex min-h-14 items-center gap-4 bg-primary px-4 py-2 text-primary-foreground shadow">
         <Sheet open={menu} onOpenChange={setMenu}>
           <SheetTrigger aria-label="Menu">
@@ -109,7 +127,7 @@ export function ParentView() {
                   aria-current={page.id === p.id ? "page" : undefined}
                   className={cn("flex items-center gap-5 px-2 py-3", page.id === p.id && "font-semibold text-primary")}>
                   <p.icon className="h-5 w-5" />
-                  {p.title}
+                  {p.id === "home" ? "Home" : p.title}
                 </a>
               ))}
             </nav>
@@ -118,13 +136,30 @@ export function ParentView() {
             </button>
           </SheetContent>
         </Sheet>
-        <h1 className="text-xl font-semibold">{page.id === "classroom" && section ? section.title : page.title}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-xl font-semibold">
+          {page.id === "classroom" && section ? section.title : page.title}
+        </h1>
+        {page.id === "home" && (
+          <button aria-label="Search" aria-expanded={search !== null}
+            onClick={() => setSearch(search === null ? "" : null)}>
+            <Search className="h-6 w-6" />
+          </button>
+        )}
+        <a href="#notices" aria-label="Notices"><Bell className="h-6 w-6" /></a>
       </header>
       <main className="space-y-3 p-3">
         {!data ? (
           <p className="p-4 text-muted-foreground">Loading…</p>
+        ) : page.id === "home" ? (
+          <>
+            {search !== null && (
+              <Input autoFocus className="h-12 bg-card" placeholder="Search posts…" value={search}
+                onChange={(e) => setSearch(e.target.value)} />
+            )}
+            <Posts search={search ?? ""} />
+          </>
         ) : tab === "Notices" ? (
-          <Posts />
+          <Posts kind="notice" />
         ) : !me ? (
           <>
             <Card className="p-4">Your record is not linked yet. Please ask the admin.</Card>
@@ -139,36 +174,84 @@ export function ParentView() {
               </select>
             )}
             {page.id === "classroom" ? (
-              <Classroom room={classes.find((c) => c.name === me.class_section)} section={section} />
+              <Classroom
+                own={classes.find((c) => c.name === me.class_section)}
+                subjects={data.subjects.filter((s) =>
+                  data.enrolled.some((e) => e.student_id === me.id && e.subject_id === s.id))}
+                room={room}
+                section={section}
+              />
             ) : (
               <Tab tab={tab} me={me} data={data} />
             )}
           </>
         )}
       </main>
+      <nav className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-lg border-t bg-card">
+        {bar.map((b) => (
+          <a key={b.id} href={`#${b.id}`} aria-current={page.id === b.id ? "page" : undefined}
+            className={cn("flex flex-1 flex-col items-center gap-1 py-2 text-xs",
+              page.id === b.id ? "text-primary" : "text-muted-foreground")}>
+            <b.icon className="h-6 w-6" />
+            {b.label}
+          </a>
+        ))}
+      </nav>
       <Toaster richColors position="top-center" />
     </div>
   );
 }
 
-function Classroom({ room, section }: {
-  room?: { id: string; name: string };
+function Classroom({ own, subjects, room, section }: {
+  own?: { id: string; name: string };
+  subjects: Subject[];
+  room: string | null;
   section: (typeof sections)[number] | null;
 }) {
-  if (!room) return <Card className="p-4">Your class is not set up yet. Please ask the admin.</Card>;
+  const [search, setSearch] = useState("");
+  const subject = subjects.find((s) => s.id === room);
+  const general = room === "class" ? own : undefined;
+
+  if (!subject && !general) {
+    const q = search.toLowerCase();
+    const rooms = [
+      ...subjects.map((s) => ({ id: s.id, title: s.name, sub: s.teacher_name ?? "No teacher yet" })),
+      ...(own ? [{ id: "class", title: `Class ${own.name}`, sub: "For the whole class" }] : []),
+    ].filter((r) => `${r.title} ${r.sub}`.toLowerCase().includes(q));
+    return (
+      <>
+        <Input className="h-12 bg-card" placeholder="Search by subject or teacher…" value={search}
+          onChange={(e) => setSearch(e.target.value)} />
+        {!rooms.length && <Card className="p-4">Nothing found.</Card>}
+        {rooms.map((r) => (
+          <a key={r.id} href={`#classroom/${r.id}`} className="block">
+            <Card className="p-4">
+              <p className="text-lg font-medium">{r.title}</p>
+              <p className="text-sm text-muted-foreground">{r.sub}</p>
+            </Card>
+          </a>
+        ))}
+      </>
+    );
+  }
+
   if (section) {
     return (
       <>
-        <a href="#classroom" className="block text-link">← Classroom</a>
-        <Posts classId={room.id} kind={section.kind} />
+        <a href={`#classroom/${room}`} className="block text-link">← {subject?.name ?? `Class ${general?.name}`}</a>
+        <Posts classId={general?.id} subjectId={subject?.id} kind={section.kind} />
       </>
     );
   }
   return (
     <>
-      <Card className="p-4"><p className="text-xl font-medium">{room.name}</p></Card>
+      <a href="#classroom" className="block text-link">← All classrooms</a>
+      <Card className="p-4">
+        <p className="text-xl font-medium">{subject?.name ?? `Class ${general?.name}`}</p>
+        {subject && <p className="text-muted-foreground">{subject.teacher_name ?? "No teacher yet"}</p>}
+      </Card>
       {sections.map((x) => (
-        <a key={x.kind} href={`#classroom/${x.kind}`} className="block">
+        <a key={x.kind} href={`#classroom/${room}/${x.kind}`} className="block">
           <Card className="flex items-center gap-4 p-4">
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
               <x.icon className="h-5 w-5" />

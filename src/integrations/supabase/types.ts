@@ -80,9 +80,9 @@ export type Database = {
         Relationships: []
       }
       posts: {
-        Row: { id: string; class_id: string | null; kind: string; title: string; body: string | null; link: string | null; author_id: string; author_name: string | null; created_at: string }
-        Insert: { id?: string; class_id?: string | null; kind?: string; title: string; body?: string | null; link?: string | null; author_id?: string; author_name?: string | null; created_at?: string }
-        Update: { id?: string; class_id?: string | null; kind?: string; title?: string; body?: string | null; link?: string | null; author_id?: string; author_name?: string | null; created_at?: string }
+        Row: { id: string; class_id: string | null; subject_id: string | null; kind: string; title: string; body: string | null; link: string | null; author_id: string; author_name: string | null; created_at: string }
+        Insert: { id?: string; class_id?: string | null; subject_id?: string | null; kind?: string; title: string; body?: string | null; link?: string | null; author_id?: string; author_name?: string | null; created_at?: string }
+        Update: { id?: string; class_id?: string | null; subject_id?: string | null; kind?: string; title?: string; body?: string | null; link?: string | null; author_id?: string; author_name?: string | null; created_at?: string }
         Relationships: []
       }
       profiles: {

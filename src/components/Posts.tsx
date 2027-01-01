@@ -23,10 +23,16 @@ type Post = {
   author_name: string | null;
   created_at: string;
   classes: { name: string } | null;
+  subjects: { name: string } | null;
 };
 
 /** Feed of posts. Without classId it is the home page (all posts the user may see). */
-export function Posts({ classId, kind }: { classId?: string; kind?: Kind }) {
+export function Posts({ classId, subjectId, kind, search = "" }: {
+  classId?: string;
+  subjectId?: string;
+  kind?: Kind;
+  search?: string;
+}) {
   const { role, userId, name } = useAuth();
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [open, setOpen] = useState(false);
@@ -36,18 +42,19 @@ export function Posts({ classId, kind }: { classId?: string; kind?: Kind }) {
   async function load() {
     let q = supabase
       .from("posts")
-      .select("*, classes(name)")
+      .select("*, classes(name), subjects(name)")
       .order("created_at", { ascending: false })
       .limit(50);
-    if (classId) q = q.eq("class_id", classId);
+    if (classId) q = q.eq("class_id", classId).is("subject_id", null);
+    if (subjectId) q = q.eq("subject_id", subjectId);
     if (kind) q = q.eq("kind", kind);
-    const { data, error } = await cached<Post>(`posts:${classId ?? "all"}:${kind ?? "all"}`, q);
+    const { data, error } = await cached<Post>(`posts:${subjectId ?? classId ?? "all"}:${kind ?? "all"}`, q);
     if (error) toast.error(error);
     setPosts(data);
   }
   useEffect(() => {
     void load();
-  }, [classId, kind]);
+  }, [classId, subjectId, kind]);
 
   async function add(e: React.FormEvent) {
     e.preventDefault();
@@ -56,6 +63,7 @@ export function Posts({ classId, kind }: { classId?: string; kind?: Kind }) {
       body: form.body.trim() || null,
       link: form.link.trim() || null,
       class_id: classId ?? null,
+      subject_id: subjectId ?? null,
       kind: kind ?? "notice",
       author_name: name,
     });
@@ -75,21 +83,26 @@ export function Posts({ classId, kind }: { classId?: string; kind?: Kind }) {
     else void load();
   }
 
+  const q = search.trim().toLowerCase();
+  const shown = posts?.filter((p) =>
+    `${p.title} ${p.body ?? ""} ${p.author_name ?? ""} ${p.subjects?.name ?? ""} ${p.classes?.name ?? ""}`
+      .toLowerCase().includes(q));
+
   return (
     <div className="space-y-2">
-      {posts === null ? (
+      {!shown ? (
         <p className="p-4 text-muted-foreground">Loading…</p>
-      ) : !posts.length ? (
-        <p className="p-4 text-center text-muted-foreground">Nothing posted yet.</p>
+      ) : !shown.length ? (
+        <p className="p-4 text-center text-muted-foreground">{q ? "Nothing found." : "Nothing posted yet."}</p>
       ) : (
-        posts.map((p) => (
+        shown.map((p) => (
           <Card key={p.id} className="p-4">
             <div className="flex items-center gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <Megaphone className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium text-link">{p.classes?.name ?? "SLR Tuition"}</p>
+                <p className="truncate font-medium text-link">{p.subjects?.name ?? p.classes?.name ?? "SLR Tuition"}</p>
                 <p className="text-sm text-muted-foreground">
                   {formatDistanceToNow(new Date(p.created_at), { addSuffix: true })}
                 </p>

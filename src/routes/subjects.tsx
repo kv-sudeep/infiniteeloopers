@@ -183,6 +183,9 @@ function SubjectsPage() {
                   <Button asChild size="sm">
                     <Link to="/attendance" search={{ subject: s.id }}>Attendance</Link>
                   </Button>
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/subject/$id" params={{ id: s.id }}>Classroom</Link>
+                  </Button>
                   <Button size="sm" variant="outline" onClick={() => open("exams")}>Tests & marks</Button>
                   {admin && (
                     <>
